@@ -34,6 +34,13 @@ function switchWorkTab(tabName){
   if(tabName === 'admin' && (!currentUser || currentUser.role !== 'admin')){
     return toast('لوحة الإدارة متاحة للمسؤول فقط.', true);
   }
+  if(currentUser && currentUser.role !== 'admin'){
+    const list = getActiveUsersList();
+    const me = list.find(x => String(x.id) === String(currentUser.id));
+    if(me && Array.isArray(me.hiddenTabs) && me.hiddenTabs.includes(tabName)){
+      return toast('هذا التبويب مخفي لهذا الحساب.', true);
+    }
+  }
   ['ops','mgmt','phones','daily','fawryDaily','reports','shift','admin'].forEach(t => {
     const btn = document.getElementById('tabBtn-' + t);
     const sec = document.getElementById('workTab-' + t);
@@ -821,6 +828,7 @@ function renderWorkUI(){
   }
 
   renderAdminUsersPanel();
+  applyHiddenTabsAndFieldsForUser();
   renderHeader();
 }
 
@@ -985,6 +993,7 @@ function renderAdminPermissionsForm(){
       </label>
     `;
   }).join('');
+  renderAdminHiddenControls();
 }
 
 function saveAdminUserPermissions(){
@@ -1011,4 +1020,108 @@ function saveAdminUserPermissions(){
   saveDB();
   renderWorkUI();
   toast(`تم حفظ صلاحيات (${u.name}) بنجاح.`);
+}
+
+const HIDEABLE_TABS_AR = {
+  mgmt: 'تبويب إدارة المحافظ',
+  phones: 'تبويب أرقام المحافظ',
+  daily: 'تبويب تقرير المحفظة اليومي',
+  fawryDaily: 'تبويب تقرير فوري اليومي',
+  reports: 'تبويب التقارير',
+  shift: 'تبويب اليومية'
+};
+
+const HIDEABLE_FIELDS_AR = {
+  liveWltDrawer: 'حقل درج المحافظ',
+  liveWltBal: 'حقل أرصدة المحافظ',
+  liveWltProfit: 'حقل ربح المحافظ',
+  liveFwDrawer: 'حقل درج فوري',
+  liveFwBal: 'حقل رصيد فوري',
+  liveFwProfit: 'حقل ربح فوري'
+};
+
+function applyHiddenTabsAndFieldsForUser(){
+  const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
+  const list = getActiveUsersList();
+  const me = currentUser ? list.find(x => String(x.id) === String(currentUser.id)) : null;
+  const hiddenTabs = (!isAdmin && me && Array.isArray(me.hiddenTabs)) ? me.hiddenTabs : [];
+  const hiddenFields = (!isAdmin && me && Array.isArray(me.hiddenFields)) ? me.hiddenFields : [];
+
+  Object.keys(HIDEABLE_TABS_AR).forEach(tabKey => {
+    const btn = document.getElementById('tabBtn-' + tabKey);
+    const sec = document.getElementById('workTab-' + tabKey);
+    const shouldHide = hiddenTabs.includes(tabKey);
+    if(btn) btn.style.display = shouldHide ? 'none' : '';
+    if(shouldHide && sec && sec.style.display !== 'none'){
+      sec.style.display = 'none';
+      if(btn) btn.classList.remove('active');
+      const opsBtn = document.getElementById('tabBtn-ops');
+      const opsSec = document.getElementById('workTab-ops');
+      if(opsBtn) opsBtn.classList.add('active');
+      if(opsSec) opsSec.style.display = 'block';
+    }
+  });
+
+  document.querySelectorAll('[data-hide-key]').forEach(el => {
+    const k = el.getAttribute('data-hide-key');
+    el.style.display = hiddenFields.includes(k) ? 'none' : '';
+  });
+}
+
+function renderAdminHiddenControls(){
+  const tabsGrid = document.getElementById('adminHiddenTabsGrid');
+  const fieldsGrid = document.getElementById('adminHiddenFieldsGrid');
+  const sel = document.getElementById('permTargetUserSelect');
+  if(!tabsGrid || !fieldsGrid || !sel) return;
+
+  const list = getActiveUsersList();
+  const u = list.find(x => String(x.id) === String(sel.value)) || list[0];
+  if(!u) return;
+
+  const isFullAdmin = (u.role === 'admin');
+  const hTabs = Array.isArray(u.hiddenTabs) ? u.hiddenTabs : [];
+  const hFields = Array.isArray(u.hiddenFields) ? u.hiddenFields : [];
+
+  tabsGrid.innerHTML = Object.keys(HIDEABLE_TABS_AR).map(k => `
+    <label style="display:flex;align-items:center;gap:8px;background:#fffbeb;border:1px solid #fde68a;padding:8px 10px;border-radius:8px;margin-bottom:0;cursor:${isFullAdmin ? 'not-allowed' : 'pointer'}">
+      <input type="checkbox" id="hideTabChk_${k}" ${(!isFullAdmin && hTabs.includes(k)) ? 'checked' : ''} ${isFullAdmin ? 'disabled' : ''} style="width:18px;height:18px;margin:0">
+      <span style="font-size:13px;font-weight:700;color:#0f172a">${HIDEABLE_TABS_AR[k]}</span>
+    </label>
+  `).join('');
+
+  fieldsGrid.innerHTML = Object.keys(HIDEABLE_FIELDS_AR).map(k => `
+    <label style="display:flex;align-items:center;gap:8px;background:#fef2f2;border:1px solid #fecaca;padding:8px 10px;border-radius:8px;margin-bottom:0;cursor:${isFullAdmin ? 'not-allowed' : 'pointer'}">
+      <input type="checkbox" id="hideFieldChk_${k}" ${(!isFullAdmin && hFields.includes(k)) ? 'checked' : ''} ${isFullAdmin ? 'disabled' : ''} style="width:18px;height:18px;margin:0">
+      <span style="font-size:13px;font-weight:700;color:#0f172a">${HIDEABLE_FIELDS_AR[k]}</span>
+    </label>
+  `).join('');
+}
+
+function saveAdminHiddenElements(){
+  if(!currentUser || currentUser.role !== 'admin') return toast('للمسؤول فقط.', true);
+  const sel = document.getElementById('permTargetUserSelect');
+  if(!sel) return;
+  const list = getActiveUsersList();
+  const idx = list.findIndex(x => String(x.id) === String(sel.value));
+  if(idx === -1) return toast('اختر موظفاً أولاً.', true);
+
+  const u = list[idx];
+  if(u.role === 'admin'){
+    u.hiddenTabs = [];
+    u.hiddenFields = [];
+  }else{
+    u.hiddenTabs = Object.keys(HIDEABLE_TABS_AR).filter(k => {
+      const el = document.getElementById('hideTabChk_' + k);
+      return el && el.checked;
+    });
+    u.hiddenFields = Object.keys(HIDEABLE_FIELDS_AR).filter(k => {
+      const el = document.getElementById('hideFieldChk_' + k);
+      return el && el.checked;
+    });
+  }
+
+  db.users = list;
+  saveDB();
+  renderWorkUI();
+  toast(`تم حفظ إعدادات الإخفاء للموظف (${u.name}) بنجاح.`);
 }

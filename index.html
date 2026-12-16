@@ -100,9 +100,9 @@
           <div class="card domain-card-wlt">
             <h3 style="color:#059669">المحافظ</h3>
             <div class="g3" style="margin-bottom:8px">
-              <div class="stat-box">درج المحافظ<b id="liveWltDrawer" style="color:#1e3a8a">0.00</b><button type="button" class="btn b-blue b-sm" style="margin-top:4px;padding:3px 6px;font-size:11px" onclick="editWalletDrawerBalance()">تعديل الدرج</button></div>
-              <div class="stat-box">أرصدة المحافظ<b id="liveWltBal" style="color:#059669">0.00</b></div>
-              <div class="stat-box">ربح المحافظ<b id="liveWltProfit" style="color:#059669">0.00</b></div>
+              <div class="stat-box" data-hide-key="liveWltDrawer">درج المحافظ<b id="liveWltDrawer" style="color:#1e3a8a">0.00</b><button type="button" class="btn b-blue b-sm" style="margin-top:4px;padding:3px 6px;font-size:11px" onclick="editWalletDrawerBalance()">تعديل الدرج</button></div>
+              <div class="stat-box" data-hide-key="liveWltBal">أرصدة المحافظ<b id="liveWltBal" style="color:#059669">0.00</b></div>
+              <div class="stat-box" data-hide-key="liveWltProfit">ربح المحافظ<b id="liveWltProfit" style="color:#059669">0.00</b></div>
             </div>
             <label>رقم المحفظة:</label>
             <select id="wltTxPhone"></select>
@@ -124,9 +124,9 @@
           <div class="card domain-card-fw">
             <h3 style="color:#d97706">فوري</h3>
             <div class="g3" style="margin-bottom:8px">
-              <div class="stat-box">درج فوري<b id="liveFwDrawer" style="color:#b45309">0.00</b><button type="button" class="btn b-amber b-sm" style="margin-top:4px;padding:3px 6px;font-size:11px" onclick="editFawryDrawerBalance()">تعديل الدرج</button></div>
-              <div class="stat-box">رصيد فوري<b id="liveFwBal" style="color:#d97706">0.00</b><button type="button" class="btn b-amber b-sm" style="margin-top:4px;padding:3px 6px;font-size:11px" onclick="editFawryMachineBalance()">تعديل الماكينة</button></div>
-              <div class="stat-box">ربح فوري<b id="liveFwProfit" style="color:#1e3a8a">0.00</b></div>
+              <div class="stat-box" data-hide-key="liveFwDrawer">درج فوري<b id="liveFwDrawer" style="color:#b45309">0.00</b><button type="button" class="btn b-amber b-sm" style="margin-top:4px;padding:3px 6px;font-size:11px" onclick="editFawryDrawerBalance()">تعديل الدرج</button></div>
+              <div class="stat-box" data-hide-key="liveFwBal">رصيد فوري<b id="liveFwBal" style="color:#d97706">0.00</b><button type="button" class="btn b-amber b-sm" style="margin-top:4px;padding:3px 6px;font-size:11px" onclick="editFawryMachineBalance()">تعديل الماكينة</button></div>
+              <div class="stat-box" data-hide-key="liveFwProfit">ربح فوري<b id="liveFwProfit" style="color:#1e3a8a">0.00</b></div>
             </div>
             <label>الرقم / الخدمة:</label>
             <input id="fwTxTarget" placeholder="010... أو خدمة">
@@ -728,6 +728,22 @@
         <div id="adminPermissionsGrid" class="g2" style="margin-top:10px;margin-bottom:12px"></div>
 
         <button type="button" class="btn b-blue" onclick="saveAdminUserPermissions()">حفظ صلاحيات الموظف</button>
+      </div>
+
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="color:#8f1419">إخفاء تبويبات أو حقول محددة عن الموظف</h3>
+        <div class="info-strip" style="margin-bottom:10px">
+          اختر الموظف من القائمة أعلاه ثم حدد التبويبات أو الحقول التي تريد إخفاءها عنه، ثم اضغط <b>حفظ إخفاء العناصر للموظف</b>.
+        </div>
+
+        <div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:6px">التبويبات المراد إخفاؤها عن الموظف:</div>
+        <div id="adminHiddenTabsGrid" class="g2" style="margin-bottom:12px"></div>
+
+        <div style="font-size:13px;font-weight:800;color:#0f172a;margin-bottom:6px">الحقول والأرقام المراد إخفاؤها عن الموظف:</div>
+        <div id="adminHiddenFieldsGrid" class="g2" style="margin-bottom:12px"></div>
+
+        <button type="button" class="btn b-amber" onclick="saveAdminHiddenElements()">حفظ إخفاء العناصر للموظف</button>
       </div>
     </div>
 
