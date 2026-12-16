@@ -138,22 +138,28 @@ async function pushDBToCloud(silent=true){
     return;
   }
   try{
+    const cleanDb = JSON.parse(JSON.stringify(db));
     const payload = {
       updatedAt: Date.now(),
       updatedISO: `${todayISO()} ${nowHHMM()}`,
-      data: db
+      data: cleanDb
     };
     const res = await fetch(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
-    if(!res.ok) throw new Error('HTTP ' + res.status);
+    if(!res.ok){
+      let errTxt = '';
+      try{ errTxt = await res.text(); }catch(_e){}
+      throw new Error(`HTTP ${res.status}${errTxt ? ' - ' + errTxt.slice(0, 90) : ''}`);
+    }
     setCloudStatusBadge(`✅ متزامن مع السحابة (${payload.updatedISO}) — كود الغرفة: <b>${CLOUD_SYNC_CONFIG.workspaceKey}</b>`, false);
     if(!silent) toast('تم رفع وحفظ البيانات على السحابة بنجاح.');
   }catch(e){
-    setCloudStatusBadge('⚠️ تعذر الرفع للسحابة حالياً — البيانات محفوظة محلياً وسيعاد المحاولة.', true);
-    if(!silent) toast('تعذر الرفع إلى قاعدة البيانات السحابية.', true);
+    const reason = (e && e.message) ? e.message : 'خطأ اتصال أو حظر من المتصفح';
+    setCloudStatusBadge(`⚠️ تعذر الرفع للسحابة (${reason}) — البيانات محفوظة محلياً.`, true);
+    if(!silent) toast(`تعذر الرفع إلى السحابة: ${reason}`, true);
   }
 }
 
@@ -188,8 +194,9 @@ async function pullDBFromCloud(silent=true, applyToScreen=true){
       setCloudStatusBadge('ℹ️ السحابة متصلة ولا توجد بيانات مرفوعة بعد — سيتم رفع بياناتك عند أول حفظ.', false);
     }
   }catch(e){
-    setCloudStatusBadge('⚠️ تعذر السحب من السحابة — يتم عرض النسخة المحلية.', true);
-    if(!silent) toast('تعذر السحب من قاعدة البيانات السحابية.', true);
+    const reason = (e && e.message) ? e.message : 'خطأ اتصال أو حظر من المتصفح';
+    setCloudStatusBadge(`⚠️ تعذر السحب من السحابة (${reason}) — يتم عرض النسخة المحلية.`, true);
+    if(!silent) toast(`تعذر السحب من السحابة: ${reason}`, true);
   }
 }
 
