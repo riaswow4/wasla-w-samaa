@@ -807,7 +807,10 @@ function renderWorkUI(){
           <td><b>${s.closeDate || s.openDate || '-'}</b><br><small style="color:#64748b">${s.closedAt || '-'}</small></td>
           <td style="color:#059669"><b>${Number(s.wltProfit || 0).toFixed(2)}</b></td>
           <td style="color:#1e3a8a"><b>${((s.fwLogs && s.fwLogs.length) ? computeFawryTotalProfit(s.fwLogs) : Number(s.fwProfit || 0)).toFixed(2)}</b></td>
-          <td><button type="button" class="btn b-blue b-sm" onclick="viewPastShiftDetails(${s.dayNum})">تفاصيل</button></td>
+          <td style="white-space:nowrap">
+            <button type="button" class="btn b-blue b-sm" onclick="viewPastShiftDetails(${s.dayNum})">تفاصيل</button>
+            ${(currentUser && currentUser.role === 'admin') ? `<button type="button" class="btn b-red b-sm" onclick="deletePastShift(${s.dayNum})">حذف</button>` : ''}
+          </td>
         </tr>`).join('')
       : '<tr><td colspan="6" style="color:#94a3b8">لا توجد يوميات قديمة بعد</td></tr>';
   }
@@ -1236,4 +1239,24 @@ function renderWeeklyReport(){
   if(document.getElementById('weeklyFootWlt')) document.getElementById('weeklyFootWlt').textContent = totalWlt.toFixed(2);
   if(document.getElementById('weeklyFootFw')) document.getElementById('weeklyFootFw').textContent = totalFw.toFixed(2);
   if(document.getElementById('weeklyFootGrand')) document.getElementById('weeklyFootGrand').textContent = grandTotal.toFixed(2);
+}
+
+function deletePastShift(dayNum){
+  if(!currentUser || currentUser.role !== 'admin'){
+    return toast('حذف اليوميات القديمة متاح للمسؤول فقط.', true);
+  }
+  const list = Array.isArray(db.pastShifts) ? db.pastShifts : [];
+  const target = list.find(s => Number(s.dayNum) === Number(dayNum));
+  if(!target) return toast('تعذر العثور على اليومية المطلوبة.', true);
+  if(!confirm(`تأكيد حذف اليومية القديمة #${dayNum} (${target.openDate || '-'}) نهائياً؟`)) return;
+
+  db.pastShifts = list.filter(s => Number(s.dayNum) !== Number(dayNum));
+  const detailCard = document.getElementById('pastShiftDetailCard');
+  const titleEl = document.getElementById('pastShiftDetailTitle');
+  if(detailCard && titleEl && titleEl.textContent.includes(`#${dayNum}`)){
+    detailCard.style.display = 'none';
+  }
+  saveDB();
+  renderWorkUI();
+  toast(`تم حذف اليومية القديمة #${dayNum} بنجاح.`);
 }
