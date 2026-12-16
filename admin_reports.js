@@ -31,14 +31,20 @@ function computeFawryTotalProfit(logs){
 }
 
 function switchWorkTab(tabName){
-  ['ops','mgmt','phones','daily','fawryDaily','reports','shift'].forEach(t => {
-    document.getElementById('tabBtn-' + t).classList.toggle('active', t === tabName);
-    document.getElementById('workTab-' + t).style.display = (t === tabName) ? 'block' : 'none';
+  if(tabName === 'admin' && (!currentUser || currentUser.role !== 'admin')){
+    return toast('لوحة الإدارة متاحة للمسؤول فقط.', true);
+  }
+  ['ops','mgmt','phones','daily','fawryDaily','reports','shift','admin'].forEach(t => {
+    const btn = document.getElementById('tabBtn-' + t);
+    const sec = document.getElementById('workTab-' + t);
+    if(btn) btn.classList.toggle('active', t === tabName);
+    if(sec) sec.style.display = (t === tabName) ? 'block' : 'none';
   });
   renderWorkUI();
 }
 
 function closeShiftDay(){
+  if(!hasUserPermission('canCloseDay')) return toast('ليس لديك صلاحية إغلاق اليومية.', true);
   if(!confirm('تأكيد إغلاق اليومية الحالية وحفظ تقرير المحفظة اليومي في اليوميات القديمة؟')) return;
   if(!Array.isArray(db.pastShifts)) db.pastShifts = [];
   const currentPhonesSum = (db.phones || []).reduce((a, b) => a + Number(b.balance || 0), 0);
@@ -135,6 +141,7 @@ function closeShiftDay(){
 
 
 function deleteAllDatabaseData(){
+  if(!hasUserPermission('canResetDb')) return toast('ليس لديك صلاحية حذف قاعدة البيانات.', true);
   if(!confirm('تحذير: سيتم حذف كل البيانات من قاعدة البيانات (اليوميات، العمليات، الأرقام، التقارير، والنسخ المحفوظة) بشكل نهائي. هل أنت متأكد؟')) return;
   try{ localStorage.removeItem(DB_KEY); }catch(e){}
   try{ if(typeof mem === 'object') Object.keys(mem).forEach(k => delete mem[k]); }catch(e){}
@@ -813,9 +820,195 @@ function renderWorkUI(){
     );
   }
 
+  renderAdminUsersPanel();
   renderHeader();
 }
 
 loadDB();
 renderHeader();
 renderLogin();
+
+const PERMISSION_LABELS_AR = {
+  canEditBalances: 'تعديل أرصدة الموبايلات والدرج وماكينة فوري',
+  canDeleteTx: 'حذف / مسح العمليات المسجلة',
+  canViewReports: 'الاطلاع على التقارير واليوميات السابقة',
+  canManagePhones: 'إضافة وحذف أرقام المحافظ',
+  canManageWallets: 'تنفيذ السحب والتحويل من إدارة المحافظ',
+  canCloseDay: 'إغلاق اليومية وترحيل الأرصدة',
+  canResetDb: 'حذف كل البيانات من قاعدة البيانات'
+};
+
+function renderAdminUsersPanel(){
+  const adminBtn = document.getElementById('tabBtn-admin');
+  const isAdmin = Boolean(currentUser && currentUser.role === 'admin');
+  if(adminBtn){
+    adminBtn.style.display = isAdmin ? '' : 'none';
+  }
+  if(!isAdmin){
+    const adminSec = document.getElementById('workTab-admin');
+    if(adminSec) adminSec.style.display = 'none';
+    return;
+  }
+
+  const list = getActiveUsersList();
+  db.users = list;
+
+  const tbody = document.getElementById('adminUsersTableBody');
+  if(tbody){
+    tbody.innerHTML = list.map(u => `
+      <tr>
+        <td><input type="text" id="admUserName_${u.id}" value="${u.name.replace(/"/g, '&quot;')}" style="margin-bottom:0"></td>
+        <td><input type="text" id="admUserPin_${u.id}" value="${u.pin.replace(/"/g, '&quot;')}" inputmode="numeric" style="margin-bottom:0;text-align:center;font-weight:700"></td>
+        <td>
+          <select id="admUserRole_${u.id}" style="margin-bottom:0">
+            <option value="cashier" ${u.role === 'cashier' ? 'selected' : ''}>كاشير / موظف</option>
+            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>مسؤول</option>
+          </select>
+        </td>
+        <td style="white-space:nowrap">
+          <button type="button" class="btn b-green b-sm" onclick="saveEmployeeUserRow('${u.id}')">حفظ</button>
+        </td>
+        <td style="white-space:nowrap">
+          ${list.length > 1 ? `<button type="button" class="btn b-red b-sm" onclick="deleteEmployeeUser('${u.id}')">X</button>` : '-'}
+        </td>
+      </tr>
+    `).join('');
+  }
+
+  const permSel = document.getElementById('permTargetUserSelect');
+  if(permSel){
+    const prevVal = permSel.value;
+    permSel.innerHTML = list.map(u => `<option value="${u.id}">${u.name} (${u.role === 'admin' ? 'مسؤول' : 'موظف'})</option>`).join('');
+    if(prevVal && list.some(x => String(x.id) === String(prevVal))){
+      permSel.value = prevVal;
+    }
+  }
+  renderAdminPermissionsForm();
+}
+
+function saveEmployeeUserRow(userId){
+  if(!currentUser || currentUser.role !== 'admin') return toast('للمسؤول فقط.', true);
+  const nameEl = document.getElementById('admUserName_' + userId);
+  const pinEl = document.getElementById('admUserPin_' + userId);
+  const roleEl = document.getElementById('admUserRole_' + userId);
+  const nextName = nameEl ? nameEl.value.trim() : '';
+  const nextPin = pinEl ? pinEl.value.trim() : '';
+  const nextRole = roleEl ? roleEl.value : 'cashier';
+
+  if(!nextName) return toast('اكتب اسم اليوزر.', true);
+  if(!nextPin || nextPin.length < 3) return toast('اكتب رقماً سرياً (PIN) صالحاً.', true);
+
+  const list = getActiveUsersList();
+  const idx = list.findIndex(x => String(x.id) === String(userId));
+  if(idx === -1) return toast('تعذر العثور على المستخدم.', true);
+
+  list[idx].name = nextName;
+  list[idx].pin = nextPin;
+  list[idx].role = nextRole;
+  if(nextRole === 'admin'){
+    list[idx].permissions = { ...DEFAULT_PERMISSIONS_BY_ROLE.admin };
+  }
+
+  db.users = list;
+  if(currentUser && String(currentUser.id) === String(userId)){
+    currentUser = { ...list[idx] };
+    const lbl = document.getElementById('activeUserLabel');
+    if(lbl) lbl.textContent = currentUser.name;
+  }
+  saveDB();
+  renderWorkUI();
+  toast(`تم تحديث بيانات اليوزر (${nextName}) وحفظها.`);
+}
+
+function addEmployeeUser(){
+  if(!currentUser || currentUser.role !== 'admin') return toast('للمسؤول فقط.', true);
+  const nameEl = document.getElementById('newEmpName');
+  const pinEl = document.getElementById('newEmpPin');
+  const roleEl = document.getElementById('newEmpRole');
+  const name = nameEl ? nameEl.value.trim() : '';
+  const pin = pinEl ? pinEl.value.trim() : '';
+  const role = roleEl ? roleEl.value : 'cashier';
+
+  if(!name) return toast('اكتب اسم الموظف الجديد.', true);
+  if(!pin || pin.length < 3) return toast('اكتب رقماً سرياً (PIN) للموظف.', true);
+
+  const list = getActiveUsersList();
+  const newUser = {
+    id: Date.now(),
+    name,
+    pin,
+    role,
+    permissions: { ...(DEFAULT_PERMISSIONS_BY_ROLE[role] || DEFAULT_PERMISSIONS_BY_ROLE.cashier) }
+  };
+  list.push(newUser);
+  db.users = list;
+  if(nameEl) nameEl.value = '';
+  if(pinEl) pinEl.value = '';
+  saveDB();
+  renderWorkUI();
+  toast(`تم إضافة حساب الموظف (${name}) بنجاح.`);
+}
+
+function deleteEmployeeUser(userId){
+  if(!currentUser || currentUser.role !== 'admin') return toast('للمسؤول فقط.', true);
+  const list = getActiveUsersList();
+  if(list.length <= 1) return toast('يجب بقاء حساب مستخدم واحد على الأقل.', true);
+  const target = list.find(x => String(x.id) === String(userId));
+  if(!target) return toast('تعذر العثور على الحساب.', true);
+  if(!confirm(`تأكيد حذف حساب (${target.name})؟`)) return;
+
+  db.users = list.filter(x => String(x.id) !== String(userId));
+  saveDB();
+  renderWorkUI();
+  toast('تم حذف حساب الموظف.');
+}
+
+function renderAdminPermissionsForm(){
+  const grid = document.getElementById('adminPermissionsGrid');
+  const sel = document.getElementById('permTargetUserSelect');
+  if(!grid || !sel) return;
+
+  const list = getActiveUsersList();
+  const u = list.find(x => String(x.id) === String(sel.value)) || list[0];
+  if(!u) return;
+
+  const perms = { ...(DEFAULT_PERMISSIONS_BY_ROLE[u.role] || DEFAULT_PERMISSIONS_BY_ROLE.cashier), ...(u.permissions || {}) };
+  const isFullAdmin = (u.role === 'admin');
+
+  grid.innerHTML = Object.keys(PERMISSION_LABELS_AR).map(key => {
+    const checked = isFullAdmin ? true : Boolean(perms[key]);
+    const disabled = isFullAdmin ? 'disabled' : '';
+    return `
+      <label style="display:flex;align-items:center;gap:8px;background:#f8fafc;border:1px solid #e2e8f0;padding:8px 10px;border-radius:8px;margin-bottom:0;cursor:${isFullAdmin ? 'not-allowed' : 'pointer'}">
+        <input type="checkbox" id="permChk_${key}" ${checked ? 'checked' : ''} ${disabled} style="width:18px;height:18px;margin:0">
+        <span style="font-size:13px;font-weight:700;color:#0f172a">${PERMISSION_LABELS_AR[key]}</span>
+      </label>
+    `;
+  }).join('');
+}
+
+function saveAdminUserPermissions(){
+  if(!currentUser || currentUser.role !== 'admin') return toast('للمسؤول فقط.', true);
+  const sel = document.getElementById('permTargetUserSelect');
+  if(!sel) return;
+  const list = getActiveUsersList();
+  const idx = list.findIndex(x => String(x.id) === String(sel.value));
+  if(idx === -1) return toast('اختر موظفاً أولاً.', true);
+
+  const u = list[idx];
+  if(u.role === 'admin'){
+    u.permissions = { ...DEFAULT_PERMISSIONS_BY_ROLE.admin };
+  }else{
+    const updatedPerms = { ...(DEFAULT_PERMISSIONS_BY_ROLE[u.role] || DEFAULT_PERMISSIONS_BY_ROLE.cashier) };
+    Object.keys(PERMISSION_LABELS_AR).forEach(key => {
+      const el = document.getElementById('permChk_' + key);
+      updatedPerms[key] = el ? Boolean(el.checked) : false;
+    });
+    u.permissions = updatedPerms;
+  }
+
+  db.users = list;
+  saveDB();
+  renderWorkUI();
+  toast(`تم حفظ صلاحيات (${u.name}) بنجاح.`);
+}

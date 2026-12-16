@@ -26,7 +26,7 @@
       <label>الرقم السري (PIN):</label>
       <input type="password" id="loginPinInput" inputmode="numeric" placeholder="أدخل الرقم السري..." style="text-align:center;font-size:18px;letter-spacing:4px" onkeydown="if(event.key==='Enter')submitLogin()">
       <button type="button" class="btn b-green" onclick="submitLogin()">إرسال رمز OTP</button>
-      <div style="margin-top:10px;font-size:11.5px;color:#64748b;text-align:center">المسؤول: <code>1234</code> | كاشير: <code>4444</code></div>
+      
     </div>
 
     <div id="loginOtpStep" style="display:none">
@@ -89,6 +89,7 @@
       <button type="button" id="tabBtn-fawryDaily" class="nav-btn" onclick="switchWorkTab('fawryDaily')">تقرير فوري اليومي</button>
       <button type="button" id="tabBtn-reports" class="nav-btn" onclick="switchWorkTab('reports')">التقارير</button>
       <button type="button" id="tabBtn-shift" class="nav-btn" onclick="switchWorkTab('shift')">اليومية</button>
+      <button type="button" id="tabBtn-admin" class="nav-btn" onclick="switchWorkTab('admin')">الإدارة</button>
     </div>
 
     <!-- 1. العمليات: مفصولة بالكامل بين المحافظ وفوري -->
@@ -680,6 +681,56 @@
         </div>
       </div>
     </div>
+
+    <!-- 5. لوحة تحكم الإدارة: تغيير يوزر وباسورد الموظفين + صلاحيات المستخدمين -->
+    <div id="workTab-admin" style="display:none">
+      <div class="card">
+        <h3 style="color:#8f1419">إدارة حسابات الموظفين والرقم السري (PIN)</h3>
+        <div class="info-strip" style="margin-bottom:10px">
+          من هنا يمكنك تعديل اسم اليوزر والرقم السري (PIN) والدور لأي موظف، أو إضافة موظف جديد، وتحديد صلاحياته داخل النظام.
+        </div>
+
+        <div class="g3" style="margin-bottom:8px">
+          <div><label>اسم اليوزر الجديد:</label><input id="newEmpName" placeholder="مثال: محاسب / كاشير 2"></div>
+          <div><label>الرقم السري (PIN):</label><input id="newEmpPin" type="password" inputmode="numeric" placeholder="مثال: 5555"></div>
+          <div>
+            <label>الدور:</label>
+            <select id="newEmpRole">
+              <option value="cashier">كاشير / موظف</option>
+              <option value="admin">مسؤول (صلاحيات كاملة)</option>
+            </select>
+          </div>
+        </div>
+        <button type="button" class="btn b-green" style="margin-bottom:14px" onclick="addEmployeeUser()">+ إضافة حساب موظف جديد</button>
+
+        <table>
+          <thead>
+            <tr>
+              <th>اسم اليوزر</th>
+              <th>الرقم السري (PIN)</th>
+              <th>الدور</th>
+              <th>حفظ التعديل</th>
+              <th>حذف</th>
+            </tr>
+          </thead>
+          <tbody id="adminUsersTableBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="color:#1e3a8a">صلاحيات الموظفين (تفعيل / إيقاف الصلاحيات)</h3>
+        <div class="info-strip" style="margin-bottom:10px">
+          اختر الموظف وحدد الصلاحيات المسموح له بها، ثم اضغط <b>حفظ الصلاحيات</b>. (حساب المسؤول يحتفظ دائماً بجميع الصلاحيات).
+        </div>
+        <label>اختر الموظف لتعديل صلاحياته:</label>
+        <select id="permTargetUserSelect" onchange="renderAdminPermissionsForm()"></select>
+
+        <div id="adminPermissionsGrid" class="g2" style="margin-top:10px;margin-bottom:12px"></div>
+
+        <button type="button" class="btn b-blue" onclick="saveAdminUserPermissions()">حفظ صلاحيات الموظف</button>
+      </div>
+    </div>
+
   </div>
 </div>
 

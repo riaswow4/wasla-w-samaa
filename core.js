@@ -40,6 +40,52 @@ const USERS = [
   { id: 2, name: 'كاشير', pin: '4444', role: 'cashier' }
 ];
 
+const DEFAULT_PERMISSIONS_BY_ROLE = {
+  admin: {
+    canEditBalances: true,
+    canDeleteTx: true,
+    canViewReports: true,
+    canManagePhones: true,
+    canManageWallets: true,
+    canCloseDay: true,
+    canResetDb: true
+  },
+  cashier: {
+    canEditBalances: false,
+    canDeleteTx: false,
+    canViewReports: true,
+    canManagePhones: true,
+    canManageWallets: true,
+    canCloseDay: false,
+    canResetDb: false
+  }
+};
+
+function getActiveUsersList(){
+  const baseList = (db && Array.isArray(db.users) && db.users.length) ? db.users : USERS;
+  return baseList.map(u => {
+    const role = u.role || 'cashier';
+    const defaults = DEFAULT_PERMISSIONS_BY_ROLE[role] || DEFAULT_PERMISSIONS_BY_ROLE.cashier;
+    return {
+      id: u.id,
+      name: String(u.name || 'مستخدم').trim(),
+      pin: String(u.pin || '').trim(),
+      role,
+      permissions: { ...defaults, ...(u.permissions || {}) }
+    };
+  });
+}
+
+function hasUserPermission(permKey){
+  if(!currentUser) return false;
+  if(currentUser.role === 'admin') return true;
+  const freshList = getActiveUsersList();
+  const me = freshList.find(x => String(x.id) === String(currentUser.id));
+  const perms = (me && me.permissions) ? me.permissions : (currentUser.permissions || {});
+  return Boolean(perms[permKey]);
+}
+
+
 let db = {
   dayOpen: false,
   dayNum: 0,
@@ -492,8 +538,9 @@ function verifyOtpAndEnter(){
 function renderLogin(){
   pendingLoginUser = null;
   currentOtpCode = '';
+  const activeUsers = getActiveUsersList();
   const sel = document.getElementById('loginUserSelect');
-  sel.innerHTML = USERS.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+  sel.innerHTML = activeUsers.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
   document.getElementById('loginPinInput').value = '';
   const step1 = document.getElementById('loginPinStep');
   const step2 = document.getElementById('loginOtpStep');
@@ -504,7 +551,8 @@ function renderLogin(){
 function submitLogin(){
   const uid = document.getElementById('loginUserSelect').value;
   const pin = document.getElementById('loginPinInput').value.trim();
-  const u = USERS.find(x => String(x.id) === String(uid));
+  const activeUsers = getActiveUsersList();
+  const u = activeUsers.find(x => String(x.id) === String(uid));
   if(!u || pin !== u.pin) return toast('بيانات الدخول غير صحيحة.', true);
 
   if(OTP_CONFIG.enabled){

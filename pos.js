@@ -19,6 +19,7 @@ function openShiftAndStartWork(){
 }
 
 function addWalletPhone(){
+  if(!hasUserPermission('canManagePhones')) return toast('ليس لديك صلاحية إدارة أرقام المحافظ.', true);
   const num = document.getElementById('newPhoneNum').value.trim();
   const prov = document.getElementById('newPhoneProv').value;
   const bal = parseFloat(document.getElementById('newPhoneBal').value);
@@ -34,6 +35,7 @@ function addWalletPhone(){
 }
 
 function delWalletPhone(idx){
+  if(!hasUserPermission('canManagePhones')) return toast('ليس لديك صلاحية حذف أرقام المحافظ.', true);
   db.phones.splice(idx, 1);
   db.wltBalance = db.phones.reduce((a, b) => a + Number(b.balance || 0), 0);
   saveDB();
@@ -90,6 +92,7 @@ function runFawryTx(){
 }
 
 function deleteWalletTx(txId){
+  if(!hasUserPermission('canDeleteTx')) return toast('ليس لديك صلاحية حذف العمليات.', true);
   if(!confirm('تأكيد مسح معاملة المحفظة وعكس أثرها على الأرصدة والربح؟')) return;
   const idx = db.wltLogs.findIndex(x => String(x.id) === String(txId));
   if(idx === -1) return toast('تعذر العثور على المعاملة.', true);
@@ -127,6 +130,7 @@ function deleteWalletTx(txId){
 }
 
 function deleteFawryTx(txId){
+  if(!hasUserPermission('canDeleteTx')) return toast('ليس لديك صلاحية حذف العمليات.', true);
   if(!confirm('تأكيد مسح معاملة فوري وعكس أثرها على الأرصدة والربح؟')) return;
   const idx = db.fwLogs.findIndex(x => String(x.id) === String(txId));
   if(idx === -1) return toast('تعذر العثور على معاملة فوري.', true);
@@ -147,6 +151,7 @@ function deleteFawryTx(txId){
 
 
 function runMgmtWalletWithdraw(){
+  if(!hasUserPermission('canManageWallets')) return toast('ليس لديك صلاحية تنفيذ السحب والتحويل من المحافظ.', true);
   const pid = document.getElementById('mgmtWithdrawPhone').value;
   const amt = parseFloat(document.getElementById('mgmtWithdrawAmt').value);
   const fee = Math.max(0, parseFloat(document.getElementById('mgmtWithdrawFee').value) || 0);
@@ -180,6 +185,7 @@ function runMgmtWalletWithdraw(){
 }
 
 function runMgmtWalletTransfer(){
+  if(!hasUserPermission('canManageWallets')) return toast('ليس لديك صلاحية تنفيذ السحب والتحويل من المحافظ.', true);
   const fromId = document.getElementById('mgmtFromPhone').value;
   const toId = document.getElementById('mgmtToPhone').value;
   const amt = parseFloat(document.getElementById('mgmtTransferAmt').value);
@@ -267,6 +273,7 @@ function editFawryDrawerBalance(directValue){
 let _activeBalanceEditMode = null;
 
 function openBalanceEditor(mode, phoneId=null){
+  if(!hasUserPermission('canEditBalances')) return toast('ليس لديك صلاحية تعديل الأرصدة.', true);
   _activeBalanceEditMode = { mode, phoneId };
   const card = document.getElementById('balanceEditCard');
   const titleEl = document.getElementById('balanceEditTitle');
