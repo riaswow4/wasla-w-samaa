@@ -1,0 +1,20 @@
+{
+  "dayOpen": false,
+  "dayNum": 0,
+  "openDate": "",
+  "openTime": "",
+  "openedBy": "",
+  "wltDrawer": 0,
+  "wltBalance": 0,
+  "wltProfit": 0,
+  "fwOpeningBal": 0,
+  "fwDrawer": 0,
+  "fwBalance": 0,
+  "fwProfit": 0,
+  "phones": [],
+  "wltLogs": [],
+  "fwLogs": [],
+  "pastShifts": [],
+  "savedDailyWalletReports": [],
+  "savedDailyFawryReports": []
+}

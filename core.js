@@ -1,0 +1,298 @@
+const DB_KEY = 'wlt_fw_clean_v1';
+const DB_MIRROR_KEY = 'wlt_fw_clean_v1_mirror';
+const IDB_NAME = 'wasla_wa_samaa_db_store';
+const IDB_STORE = 'kv';
+const mem = {};
+let linkedFileHandle = null;
+
+function gS(k){ try{ return localStorage.getItem(k); }catch(e){ return mem[k]||null; } }
+function sS(k,v){ try{ localStorage.setItem(k,v); }catch(e){ mem[k]=v; } }
+
+function idbSet(key, val){
+  try{
+    if(!window.indexedDB) return;
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = e => { e.target.result.createObjectStore(IDB_STORE); };
+    req.onsuccess = e => {
+      const tx = e.target.result.transaction(IDB_STORE, 'readwrite');
+      tx.objectStore(IDB_STORE).put(val, key);
+    };
+  }catch(e){}
+}
+
+function idbGet(key, cb){
+  try{
+    if(!window.indexedDB) return cb(null);
+    const req = indexedDB.open(IDB_NAME, 1);
+    req.onupgradeneeded = e => { e.target.result.createObjectStore(IDB_STORE); };
+    req.onsuccess = e => {
+      const tx = e.target.result.transaction(IDB_STORE, 'readonly');
+      const g = tx.objectStore(IDB_STORE).get(key);
+      g.onsuccess = () => cb(g.result || null);
+      g.onerror = () => cb(null);
+    };
+    req.onerror = () => cb(null);
+  }catch(e){ cb(null); }
+}
+
+const USERS = [
+  { id: 1, name: 'المسؤول', pin: '1234', role: 'admin' },
+  { id: 2, name: 'كاشير', pin: '4444', role: 'cashier' }
+];
+
+let db = {
+  dayOpen: false,
+  dayNum: 0,
+  openDate: '',
+  openTime: '',
+  openedBy: '',
+  wltDrawer: 0,
+  wltBalance: 0,
+  wltProfit: 0,
+  fwOpeningBal: 0,
+  fwDrawer: 0,
+  fwBalance: 0,
+  fwProfit: 0,
+  phones: [],
+  wltLogs: [],
+  fwLogs: [],
+  pastShifts: [],
+  savedDailyWalletReports: [],
+  savedDailyFawryReports: []
+};
+
+let currentUser = null;
+
+function todayISO(){
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+function nowHHMM(){
+  const d = new Date();
+  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+}
+function dayArName(){
+  const names = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  return names[new Date().getDay()] || '';
+}
+function toast(msg, isErr=false){
+  const el = document.getElementById('msg');
+  el.textContent = msg;
+  el.className = 'toast ' + (isErr ? 'err' : 'ok');
+  el.style.display = 'block';
+  clearTimeout(window._tt);
+  window._tt = setTimeout(()=>{ el.style.display = 'none'; }, 3500);
+}
+function loadDB(){
+  const raw = gS(DB_KEY) || gS(DB_MIRROR_KEY);
+  if(raw){
+    try{ db = { ...db, ...JSON.parse(raw) }; }catch(e){}
+  }else if(window.EMBEDDED_WASLA_DB && typeof window.EMBEDDED_WASLA_DB === 'object'){
+    db = { ...db, ...window.EMBEDDED_WASLA_DB };
+    saveDB();
+  }
+  idbGet(DB_KEY, (idbRaw) => {
+    if(!raw && idbRaw){
+      try{
+        db = { ...db, ...JSON.parse(idbRaw) };
+        sS(DB_KEY, idbRaw);
+        sS(DB_MIRROR_KEY, idbRaw);
+        if(typeof renderWorkUI === 'function' && currentUser) renderWorkUI();
+        renderHeader();
+      }catch(e){}
+    }
+  });
+}
+
+async function syncLinkedFile(){
+  if(!linkedFileHandle) return;
+  try{
+    const writable = await linkedFileHandle.createWritable();
+    await writable.write(JSON.stringify(db, null, 2));
+    await writable.close();
+  }catch(e){
+    const st = document.getElementById('linkedFileStatus');
+    if(st) st.innerHTML = '⚠️ تعذر الكتابة التلقائية للملف المربوط — أعد ربط الملف أو حمّل نسخة يدوية.';
+  }
+}
+
+function saveDB(){
+  const serialized = JSON.stringify(db);
+  sS(DB_KEY, serialized);
+  sS(DB_MIRROR_KEY, serialized);
+  idbSet(DB_KEY, serialized);
+  syncLinkedFile();
+}
+function renderHeader(){
+  const el = document.getElementById('headerDateInfo');
+  if(!el) return;
+  const daySt = db.dayOpen ? `مفتوحة (${db.openDate || todayISO()})` : 'مقفولة';
+  el.innerHTML = `${dayArName()} ${todayISO()} — اليومية: <b>${daySt}</b>`;
+}
+
+const OTP_CONFIG = {
+  enabled: true,
+  digits: 6,
+  expireSeconds: 180
+};
+
+const OTP_REQ_KEY = 'wasla_otp_active_request_v1';
+const otpChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('wasla_otp_channel_v1') : null;
+
+let pendingLoginUser = null;
+let currentOtpCode = '';
+let otpExpiresAt = 0;
+
+function generateOtpCode(len=6){
+  let code = '';
+  for(let i = 0; i < len; i++){
+    code += Math.floor(Math.random() * 10);
+  }
+  return code;
+}
+
+function writeActiveOtpRequest(payload){
+  try{
+    localStorage.setItem(OTP_REQ_KEY, JSON.stringify(payload));
+    if(otpChannel) otpChannel.postMessage(payload);
+  }catch(e){}
+}
+
+function readActiveOtpRequest(){
+  try{
+    const raw = localStorage.getItem(OTP_REQ_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ return null; }
+}
+
+function openOtpPageInNewTab(){
+  window.open('otp.html', '_blank', 'width=480,height=600');
+}
+
+function issueOtpForUser(u){
+  pendingLoginUser = u;
+  currentOtpCode = generateOtpCode(OTP_CONFIG.digits || 6);
+  otpExpiresAt = Date.now() + ((OTP_CONFIG.expireSeconds || 180) * 1000);
+
+  writeActiveOtpRequest({
+    userId: u.id,
+    userName: u.name,
+    role: u.role,
+    code: currentOtpCode,
+    issuedAt: nowHHMM(),
+    expiresAt: otpExpiresAt,
+    verified: false
+  });
+
+  const step1 = document.getElementById('loginPinStep');
+  const step2 = document.getElementById('loginOtpStep');
+  const targetLbl = document.getElementById('otpTargetUserLabel');
+  const otpInp = document.getElementById('loginOtpInput');
+
+  if(step1) step1.style.display = 'none';
+  if(step2) step2.style.display = 'block';
+  if(targetLbl) targetLbl.textContent = `${u.name} (${u.role === 'admin' ? 'مسؤول' : 'كاشير'})`;
+  if(otpInp){
+    otpInp.value = '';
+    setTimeout(() => otpInp.focus(), 50);
+  }
+  // لا نفتح صفحة OTP تلقائياً؛ تفتح فقط عندما تذهب أنت إلى مسارها المباشر: ./otp.html
+  toast(`تم إصدار رمز OTP لـ ${u.name} في مسار صفحة OTP: ./otp.html`);
+}
+
+function resendOtpCode(){
+  if(!pendingLoginUser) return toast('اختر المستخدم وأدخل الرقم السري أولاً.', true);
+  issueOtpForUser(pendingLoginUser);
+}
+
+function cancelOtpStep(){
+  pendingLoginUser = null;
+  currentOtpCode = '';
+  otpExpiresAt = 0;
+  const step1 = document.getElementById('loginPinStep');
+  const step2 = document.getElementById('loginOtpStep');
+  if(step2) step2.style.display = 'none';
+  if(step1) step1.style.display = 'block';
+}
+
+function verifyOtpAndEnter(){
+  if(!pendingLoginUser) return toast('انتهت جلسة التحقق — أعد إدخال الرقم السري.', true);
+  const otpInp = document.getElementById('loginOtpInput');
+  const entered = otpInp ? otpInp.value.trim() : '';
+  if(!entered) return toast('أدخل رمز OTP أولاً.', true);
+
+  // Check latest active OTP (in case user regenerated it on `otp.html` or `index.html`)
+  const latestReq = readActiveOtpRequest();
+  const activeCode = (latestReq && latestReq.code) ? String(latestReq.code) : currentOtpCode;
+  const activeExpiry = (latestReq && latestReq.expiresAt) ? Number(latestReq.expiresAt) : otpExpiresAt;
+
+  if(Date.now() > activeExpiry){
+    return toast('انتهت صلاحية رمز OTP — اضغط إعادة إرسال رمز جديد.', true);
+  }
+  if(entered !== activeCode){
+    return toast('رمز OTP غير صحيح — لن يتم فتح النظام بدونه.', true);
+  }
+
+  if(latestReq){
+    writeActiveOtpRequest({ ...latestReq, verified: true });
+  }
+
+  const loggedUser = pendingLoginUser;
+  pendingLoginUser = null;
+  currentOtpCode = '';
+  otpExpiresAt = 0;
+
+  currentUser = loggedUser;
+  document.getElementById('activeUserLabel').textContent = loggedUser.name;
+  document.getElementById('loginScreen').style.display = 'none';
+  routeAfterLogin();
+  toast(`تم التحقق بنجاح — أهلاً ${loggedUser.name}`);
+}
+
+function renderLogin(){
+  pendingLoginUser = null;
+  currentOtpCode = '';
+  const sel = document.getElementById('loginUserSelect');
+  sel.innerHTML = USERS.map(u => `<option value="${u.id}">${u.name}</option>`).join('');
+  document.getElementById('loginPinInput').value = '';
+  const step1 = document.getElementById('loginPinStep');
+  const step2 = document.getElementById('loginOtpStep');
+  if(step1) step1.style.display = 'block';
+  if(step2) step2.style.display = 'none';
+  document.getElementById('loginScreen').style.display = 'flex';
+}
+function submitLogin(){
+  const uid = document.getElementById('loginUserSelect').value;
+  const pin = document.getElementById('loginPinInput').value.trim();
+  const u = USERS.find(x => String(x.id) === String(uid));
+  if(!u || pin !== u.pin) return toast('بيانات الدخول غير صحيحة.', true);
+
+  if(OTP_CONFIG.enabled){
+    issueOtpForUser(u);
+    return;
+  }
+
+  currentUser = u;
+  document.getElementById('activeUserLabel').textContent = u.name;
+  document.getElementById('loginScreen').style.display = 'none';
+  routeAfterLogin();
+  toast(`أهلاً ${u.name}`);
+}
+function logoutUser(){
+  currentUser = null;
+  renderLogin();
+}
+function routeAfterLogin(){
+  document.querySelectorAll('.view-sec').forEach(v => v.classList.remove('active'));
+  if(db.dayOpen){
+    document.getElementById('view-work').classList.add('active');
+    switchWorkTab('ops');
+  }else{
+    document.getElementById('view-openDay').classList.add('active');
+    document.getElementById('openWltDrawer').value = Number(db.wltDrawer || 0).toFixed(2);
+    document.getElementById('openWltBal').value = Number(db.wltBalance || 0).toFixed(2);
+    document.getElementById('openFwDrawer').value = Number(db.fwDrawer || 0).toFixed(2);
+    document.getElementById('openFwBal').value = Number(db.fwBalance || 0).toFixed(2);
+  }
+  renderHeader();
+}

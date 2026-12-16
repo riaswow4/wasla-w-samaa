@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>وصلة وسماعه — صفحة رمز OTP</title>
+<link rel="stylesheet" href="style.css">
+<style>
+  .otp-page-wrap{max-width:440px;margin:28px auto;padding:14px}
+  .otp-card{background:#fff;border-radius:14px;padding:22px;box-shadow:0 10px 28px rgba(107,12,16,.14);border:2px solid #e0a817;text-align:center}
+  .otp-code-box{background:#fff8f8;border:2px dashed #8f1419;border-radius:12px;padding:16px;margin:14px 0}
+  .otp-digits{font-size:32px;font-weight:900;letter-spacing:8px;color:#8f1419;direction:ltr;unicode-bidi:isolate}
+  .otp-meta{font-size:13px;color:#4a191c;margin-top:8px;line-height:1.7}
+</style>
+</head>
+<body>
+
+<div id="msg" class="toast"></div>
+
+<div class="otp-page-wrap">
+  <div class="otp-card">
+    <div style="margin-bottom:10px">
+      <img src="brand-logo.png" alt="وصلة وسماعه" style="width:92px;height:92px;object-fit:cover;border-radius:14px;border:2px solid #e0a817">
+    </div>
+    <h3 style="text-align:center;border:0;margin-bottom:6px;color:#8f1419">وصلة وسماعه — رمز التحقق OTP</h3>
+    <div style="font-size:12.5px;color:#6b4447;margin-bottom:12px">هذه الصفحة مخصصة لعرض رمز OTP بشكل مستقل عن شاشة الدخول</div>
+
+    <div class="otp-code-box">
+      <div style="font-size:12.5px;font-weight:700;color:#6b4447;margin-bottom:6px">رمز OTP الحالي</div>
+      <div id="separateOtpDisplay" class="otp-digits">------</div>
+      <div id="separateOtpMeta" class="otp-meta">في انتظار طلب تسجيل دخول من النظام...</div>
+    </div>
+
+    <div class="g2" style="margin-top:10px">
+      <button type="button" class="btn b-green" onclick="copySeparateOtp()">نسخ الرمز</button>
+      <button type="button" class="btn b-amber" onclick="refreshSeparateOtp()">توليد رمز جديد</button>
+    </div>
+
+    <button type="button" class="btn b-blue" style="margin-top:8px" onclick="window.close()">إغلاق صفحة OTP</button>
+  </div>
+</div>
+
+<script>
+const OTP_REQ_KEY = 'wasla_otp_active_request_v1';
+const otpChannel = ('BroadcastChannel' in window) ? new BroadcastChannel('wasla_otp_channel_v1') : null;
+
+function showOtpToast(txt, isErr=false){
+  const el = document.getElementById('msg');
+  if(!el) return;
+  el.textContent = txt;
+  el.className = 'toast ' + (isErr ? 'err' : 'ok');
+  el.style.display = 'block';
+  clearTimeout(window._otpT);
+  window._otpT = setTimeout(() => { el.style.display = 'none'; }, 3000);
+}
+
+function readOtpRequest(){
+  try{
+    const raw = localStorage.getItem(OTP_REQ_KEY);
+    return raw ? JSON.parse(raw) : null;
+  }catch(e){ return null; }
+}
+
+function writeOtpRequest(obj){
+  try{
+    localStorage.setItem(OTP_REQ_KEY, JSON.stringify(obj));
+    if(otpChannel) otpChannel.postMessage(obj);
+  }catch(e){}
+}
+
+function renderSeparateOtpPage(){
+  const req = readOtpRequest();
+  const digitsEl = document.getElementById('separateOtpDisplay');
+  const metaEl = document.getElementById('separateOtpMeta');
+  if(!digitsEl || !metaEl) return;
+
+  if(!req || !req.code){
+    digitsEl.textContent = '------';
+    metaEl.innerHTML = 'لا يوجد طلب OTP نشط حالياً.<br>أدخل اسم المستخدم والرقم السري في صفحة الدخول ليظهر الرمز هنا.';
+    return;
+  }
+
+  const now = Date.now();
+  const remSec = Math.max(0, Math.floor(((req.expiresAt || 0) - now) / 1000));
+  digitsEl.textContent = req.code;
+
+  if(req.verified){
+    metaEl.innerHTML = `المستخدم: <b>${req.userName || '-'}</b><br><span style="color:#059669;font-weight:800">تم تأكيد الدخول بهذا الرمز</span>`;
+  }else if(remSec <= 0){
+    metaEl.innerHTML = `المستخدم: <b>${req.userName || '-'}</b><br><span style="color:#b91c1c;font-weight:800">انتهت صلاحية الرمز — اضغط توليد رمز جديد</span>`;
+  }else{
+    metaEl.innerHTML = `المستخدم: <b>${req.userName || '-'}</b><br>وقت الإصدار: <b>${req.issuedAt || '-'}</b> | الصلاحية المتبقية: <b>${remSec} ثانية</b>`;
+  }
+}
+
+function copySeparateOtp(){
+  const req = readOtpRequest();
+  if(!req || !req.code) return showOtpToast('لا يوجد رمز OTP لنسخه.', true);
+  try{ navigator.clipboard.writeText(req.code); }catch(e){}
+  showOtpToast(`تم نسخ رمز OTP: ${req.code}`);
+}
+
+function refreshSeparateOtp(){
+  const req = readOtpRequest() || { userId: 1, userName: 'المسؤول' };
+  let newCode = '';
+  for(let i = 0; i < 6; i++) newCode += Math.floor(Math.random() * 10);
+  const d = new Date();
+  const issuedAt = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  const updated = {
+    ...req,
+    code: newCode,
+    issuedAt,
+    expiresAt: Date.now() + 180000,
+    verified: false
+  };
+  writeOtpRequest(updated);
+  renderSeparateOtpPage();
+  showOtpToast(`تم توليد رمز OTP جديد: ${newCode}`);
+}
+
+window.addEventListener('storage', (e) => {
+  if(e.key === OTP_REQ_KEY) renderSeparateOtpPage();
+});
+if(otpChannel){
+  otpChannel.onmessage = () => renderSeparateOtpPage();
+}
+setInterval(renderSeparateOtpPage, 1000);
+renderSeparateOtpPage();
+</script>
+</body>
+</html>

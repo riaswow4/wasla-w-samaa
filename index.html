@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>وصلة وسماعه — المحافظ وفوري</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<div id="msg" class="toast"></div>
+
+<!-- 1. الدخول باليوزر -->
+<div id="loginScreen" class="login-overlay">
+  <div class="login-box">
+    <div style="text-align:center;margin-bottom:10px">
+      <img src="brand-logo.png" alt="وصلة وسماعه" style="width:110px;height:110px;object-fit:cover;border-radius:14px;border:2px solid #e0a817;box-shadow:0 4px 12px rgba(0,0,0,.25)">
+    </div>
+    <h3 style="text-align:center;border:0;margin-bottom:12px;color:#8f1419">وصلة وسماعه — تسجيل الدخول</h3>
+    <div id="loginPinStep">
+      <label>اختر اليوزر:</label>
+      <select id="loginUserSelect">
+        <option value="1">المسؤول</option>
+        <option value="2">كاشير</option>
+      </select>
+      <label>الرقم السري (PIN):</label>
+      <input type="password" id="loginPinInput" inputmode="numeric" placeholder="أدخل الرقم السري..." style="text-align:center;font-size:18px;letter-spacing:4px" onkeydown="if(event.key==='Enter')submitLogin()">
+      <button type="button" class="btn b-green" onclick="submitLogin()">إرسال رمز OTP</button>
+      <div style="margin-top:10px;font-size:11.5px;color:#64748b;text-align:center">المسؤول: <code>1234</code> | كاشير: <code>4444</code></div>
+    </div>
+
+    <div id="loginOtpStep" style="display:none">
+      <div class="info-strip" style="text-align:center;margin-bottom:10px">
+        المستخدم: <b id="otpTargetUserLabel">-</b><br>
+        مسار صفحة الرمز: <code dir="ltr">./otp.html</code> (لن تفتح تلقائياً — افتحها أنت من مسارها المباشر)
+      </div>
+      <label>أدخل رمز OTP المكون من 6 أرقام:</label>
+      <input type="text" id="loginOtpInput" inputmode="numeric" maxlength="6" placeholder="000000" style="text-align:center;font-size:20px;letter-spacing:6px;font-weight:800" onkeydown="if(event.key==='Enter')verifyOtpAndEnter()">
+      <button type="button" class="btn b-green" onclick="verifyOtpAndEnter()">تأكيد OTP وفتح النظام</button>
+      <div class="g2" style="margin-top:8px">
+        <button type="button" class="btn b-amber b-sm" style="width:100%" onclick="resendOtpCode()">إعادة إرسال OTP</button>
+        <button type="button" class="btn b-gray b-sm" style="width:100%" onclick="cancelOtpStep()">رجوع</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<header>
+  <div class="hdr-title" style="display:flex;align-items:center;gap:8px"><img src="brand-logo.png" alt="وصلة وسماعه" style="width:28px;height:28px;object-fit:cover;border-radius:6px;border:1px solid rgba(255,255,255,.35)"><span>وصلة وسماعه</span></div>
+  <div id="headerDateInfo" style="font-size:12px;font-weight:700;text-align:center;line-height:1.4"></div>
+  <div class="user-badge">
+    <span id="activeUserLabel">-</span>
+    <button type="button" class="btn b-red b-sm" style="padding:3px 7px;font-size:11px" onclick="logoutUser()">خروج</button>
+  </div>
+</header>
+
+<div class="box">
+  <!-- شاشة فتح اليومية (تظهر فقط لو اليومية مقفولة) -->
+  <div id="view-openDay" class="view-sec">
+    <div class="card">
+      <h3 style="color:#059669">اليومية مقفولة — افتح اليومية للبدء</h3>
+      <div class="domain-grid">
+        <div class="card domain-card-wlt" style="margin-bottom:0">
+          <h3 style="color:#059669">حسابات المحافظ (مستقلة)</h3>
+          <label>درج المحافظ أول المدة:</label>
+          <input type="number" id="openWltDrawer" value="0" min="0" step="0.01">
+          <label>أرصدة المحافظ أول المدة:</label>
+          <input type="number" id="openWltBal" value="0" min="0" step="0.01">
+        </div>
+        <div class="card domain-card-fw" style="margin-bottom:0">
+          <h3 style="color:#d97706">حسابات فوري (مستقلة)</h3>
+          <label>درج فوري أول المدة:</label>
+          <input type="number" id="openFwDrawer" value="0" min="0" step="0.01">
+          <label>رصيد ماكينة فوري أول المدة:</label>
+          <input type="number" id="openFwBal" value="0" min="0" step="0.01">
+        </div>
+      </div>
+      <button type="button" class="btn b-green" style="margin-top:10px" onclick="openShiftAndStartWork()">فتح اليومية وبدء الشغل</button>
+    </div>
+  </div>
+
+  <!-- شاشة الشغل الرئيسية (تظهر مباشرة لو اليومية مفتوحة) -->
+  <div id="view-work" class="view-sec">
+    <div class="nav-bar">
+      <button type="button" id="tabBtn-ops" class="nav-btn active" onclick="switchWorkTab('ops')">العمليات</button>
+      <button type="button" id="tabBtn-mgmt" class="nav-btn" onclick="switchWorkTab('mgmt')">إدارة المحافظ</button>
+      <button type="button" id="tabBtn-phones" class="nav-btn" onclick="switchWorkTab('phones')">أرقام المحافظ</button>
+      <button type="button" id="tabBtn-daily" class="nav-btn" onclick="switchWorkTab('daily')">تقرير المحفظة اليومي</button>
+      <button type="button" id="tabBtn-fawryDaily" class="nav-btn" onclick="switchWorkTab('fawryDaily')">تقرير فوري اليومي</button>
+      <button type="button" id="tabBtn-reports" class="nav-btn" onclick="switchWorkTab('reports')">التقارير</button>
+      <button type="button" id="tabBtn-shift" class="nav-btn" onclick="switchWorkTab('shift')">اليومية</button>
+    </div>
+
+    <!-- 1. العمليات: مفصولة بالكامل بين المحافظ وفوري -->
+    <div id="workTab-ops">
+      <div class="domain-grid">
+        <!-- قسم المحافظ -->
+        <div>
+          <div class="card domain-card-wlt">
+            <h3 style="color:#059669">المحافظ</h3>
+            <div class="g3" style="margin-bottom:8px">
+              <div class="stat-box">درج المحافظ<b id="liveWltDrawer" style="color:#1e3a8a">0.00</b></div>
+              <div class="stat-box">أرصدة المحافظ<b id="liveWltBal" style="color:#059669">0.00</b></div>
+              <div class="stat-box">ربح المحافظ<b id="liveWltProfit" style="color:#059669">0.00</b></div>
+            </div>
+            <label>رقم المحفظة:</label>
+            <select id="wltTxPhone"></select>
+            <label>النوع:</label>
+            <select id="wltTxType">
+              <option value="deposit">إيداع (- محفظة / + درج)</option>
+              <option value="withdraw">سحب (+ محفظة / - درج)</option>
+            </select>
+            <div class="g2">
+              <div><label>المبلغ:</label><input type="number" id="wltTxAmt" step="0.01" placeholder="0"></div>
+              <div><label>العمولة (ربح المحافظ):</label><input type="number" id="wltTxFee" value="0" step="0.01"></div>
+            </div>
+            <button type="button" class="btn b-green" onclick="runWalletTx()">تسجيل عملية محفظة</button>
+          </div>
+        </div>
+
+        <!-- قسم فوري -->
+        <div>
+          <div class="card domain-card-fw">
+            <h3 style="color:#d97706">فوري</h3>
+            <div class="g3" style="margin-bottom:8px">
+              <div class="stat-box">درج فوري<b id="liveFwDrawer" style="color:#b45309">0.00</b></div>
+              <div class="stat-box">رصيد فوري<b id="liveFwBal" style="color:#d97706">0.00</b></div>
+              <div class="stat-box">ربح فوري<b id="liveFwProfit" style="color:#1e3a8a">0.00</b></div>
+            </div>
+            <label>الرقم / الخدمة:</label>
+            <input id="fwTxTarget" placeholder="010... أو خدمة">
+            <div class="g2">
+              <div><label>المخصوم من فوري:</label><input type="number" id="fwTxCost" step="0.01" placeholder="0"></div>
+              <div><label>المحصّل من العميل:</label><input type="number" id="fwTxPaid" step="0.01" placeholder="0"></div>
+            </div>
+            <button type="button" class="btn b-amber" onclick="runFawryTx()">تسجيل عملية فوري</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 1.5 إدارة المحافظ: سحب أموال من المحفظة + مصاريف سحب / تحويل من محفظة لأخرى + مصاريف تحويل -->
+    <div id="workTab-mgmt" style="display:none">
+      <div class="card domain-card-wlt">
+        <h3 style="color:#059669">ملخص مصاريف إدارة المحافظ</h3>
+        <div class="g3" style="margin-bottom:0">
+          <div class="stat-box">مصاريف سحب المحافظ<b id="mgmtSumWithdrawFee" style="color:#dc2626">0.00</b></div>
+          <div class="stat-box">مصاريف تحويل المحافظ<b id="mgmtSumTransferFee" style="color:#dc2626">0.00</b></div>
+          <div class="stat-box">إجمالي مصاريف الإدارة<b id="mgmtSumTotalFee" style="color:#b91c1c">0.00</b></div>
+        </div>
+      </div>
+
+      <div class="domain-grid">
+        <!-- سحب أموال من المحفظة + مصاريف سحب -->
+        <div class="card domain-card-wlt" style="margin-bottom:0">
+          <h3 style="color:#059669">سحب أموال من المحفظة</h3>
+          <label>اختر المحفظة:</label>
+          <select id="mgmtWithdrawPhone"></select>
+          <div class="g2">
+            <div><label>مبلغ السحب:</label><input type="number" id="mgmtWithdrawAmt" step="0.01" placeholder="0"></div>
+            <div><label>مصاريف سحب:</label><input type="number" id="mgmtWithdrawFee" value="0" step="0.01"></div>
+          </div>
+          <button type="button" class="btn b-green" onclick="runMgmtWalletWithdraw()">تسجيل سحب من المحفظة</button>
+        </div>
+
+        <!-- تحويل من المحافظ لأخرى + مصاريف تحويل -->
+        <div class="card domain-card-wlt" style="margin-bottom:0">
+          <h3 style="color:#1e3a8a">تحويل من المحافظ لأخرى</h3>
+          <div class="g2">
+            <div><label>من محفظة:</label><select id="mgmtFromPhone"></select></div>
+            <div><label>إلى محفظة:</label><select id="mgmtToPhone"></select></div>
+          </div>
+          <div class="g2">
+            <div><label>مبلغ التحويل:</label><input type="number" id="mgmtTransferAmt" step="0.01" placeholder="0"></div>
+            <div><label>مصاريف تحويل:</label><input type="number" id="mgmtTransferFee" value="0" step="0.01"></div>
+          </div>
+          <button type="button" class="btn b-blue" onclick="runMgmtWalletTransfer()">تسجيل تحويل بين المحافظ</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3>سجل حركات إدارة المحافظ (السحب والتحويل ومصاريفها)</h3>
+        <table>
+          <thead><tr><th>الوقت</th><th>النوع</th><th>البيان</th><th>المبلغ</th><th>المصاريف</th><th>مسح</th></tr></thead>
+          <tbody id="mgmtLogsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 2. أرقام المحافظ -->
+    <div id="workTab-phones" style="display:none">
+      <div class="card domain-card-wlt">
+        <h3 style="color:#059669">إضافة أرقام المحافظ</h3>
+        <div class="g3">
+          <div><label>رقم الهاتف:</label><input id="newPhoneNum" type="tel" placeholder="010..."></div>
+          <div>
+            <label>المحفظة:</label>
+            <select id="newPhoneProv">
+              <option value="فودافون كاش">فودافون كاش</option>
+              <option value="اتصالات كاش">اتصالات كاش</option>
+              <option value="أورنج كاش">أورنج كاش</option>
+              <option value="WE Pay">WE Pay</option>
+              <option value="إنستاباي">إنستاباي</option>
+            </select>
+          </div>
+          <div><label>الرصيد:</label><input id="newPhoneBal" type="number" step="0.01" value="0"></div>
+        </div>
+        <button type="button" class="btn b-blue" onclick="addWalletPhone()">+ إضافة رقم محفظة</button>
+
+        <label style="margin-top:12px">بحث برقم الهاتف أو المحفظة:</label>
+        <input id="phoneSearchInput" placeholder="ابحث هنا..." oninput="renderWorkUI()">
+
+        <table style="margin-top:6px">
+          <thead><tr><th>الرقم</th><th>المحفظة</th><th>الرصيد</th><th>إيداع/سحب</th><th>سحب/تحويل</th><th>حذف</th></tr></thead>
+          <tbody id="phonesListBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- 2.5 صفحة تقرير المحفظة اليومي -->
+    <div id="workTab-daily" style="display:none">
+      <div id="currentWalletDailyCard" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-bottom:12px">
+          <h3 id="dailyRepHeaderTitle" style="border:0;margin:0;color:#059669">تقرير المحفظة اليومي</h3>
+          <button type="button" class="btn b-blue b-sm no-print" onclick="printOnlyCard('currentWalletDailyCard')">طباعة التقرير</button>
+        </div>
+
+        <!-- 1. المعاملات كلهم (المحافظ) -->
+        <h3 style="color:#0f172a;font-size:14.5px">1. معاملات اليومية</h3>
+        <table style="margin-bottom:14px">
+          <thead>
+            <tr>
+              <th>الوقت</th>
+              <th>نوع العملية</th>
+              <th>الرقم / البيان</th>
+              <th>المبلغ</th>
+              <th>الربح / المصروف</th>
+            </tr>
+          </thead>
+          <tbody id="dailyAllTxBody"></tbody>
+        </table>
+
+        <!-- 2. صافي الربح -->
+        <h3 style="color:#059669;font-size:14.5px">2. صافي الربح</h3>
+        <div class="stat-box" style="margin-bottom:14px;background:#ecfdf5;border-color:#059669">
+          صافي ربح المحافظ
+          <b id="dailyNetWltProfit" style="color:#059669;font-size:16px">0.00</b>
+        </div>
+
+        <!-- 3. أرقام الموبايلات وكل موبايل فيه كام فلوس -->
+        <h3 style="color:#059669;font-size:14.5px">3. أرقام الموبايلات ورصيد كل موبايل</h3>
+        <table style="margin-bottom:14px">
+          <thead>
+            <tr>
+              <th>م</th>
+              <th>رقم الموبايل</th>
+              <th>نوع المحفظة</th>
+              <th>الرصيد الحالي</th>
+            </tr>
+          </thead>
+          <tbody id="dailyPhonesBalBody"></tbody>
+          <tfoot>
+            <tr style="background:#f8fafc;font-weight:800">
+              <td colspan="3">إجمالي أرصدة الموبايلات</td>
+              <td id="dailyPhonesTotalCell" style="color:#059669">0.00</td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <!-- 4. الدرج فيه كام فلوس + التجميع + إجمالي العهدة -->
+        <h3 style="color:#1e3a8a;font-size:14.5px">4. رصيد الدرج وتجميع إجمالي العهدة</h3>
+        <div class="daily-summary-box">
+          <div class="daily-row">
+            <span>إجمالي أرصدة الموبايلات:</span>
+            <b id="dailySumWltLines" style="color:#059669">0.00</b>
+          </div>
+          <div class="daily-row">
+            <span>الفلوس الموجودة في الدرج:</span>
+            <b id="dailySumWltDrawer" style="color:#1e3a8a">0.00</b>
+          </div>
+          <div class="daily-total">
+            <span>إجمالي العهدة (أرصدة الموبايلات + الدرج):</span>
+            <span id="dailyGrandCustody">0.00</span>
+          </div>
+        </div>
+
+        <button type="button" class="btn b-green no-print" style="margin-top:12px" onclick="saveDailyWalletReportSnapshot()">+ حفظ نسخة من تقرير المحفظة اليومي في الأرشيف</button>
+      </div>
+
+      <!-- أرشيف نسخ تقرير المحفظة اليومي عن كل يوم في آخر الصفحة -->
+      <div class="card" style="margin-top:12px">
+        <h3 style="color:#1e3a8a">سجل نسخ تقرير المحفظة اليومي المحفوظة (عن كل يوم)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>اليومية</th>
+              <th>فتح اليومية</th>
+              <th>إغلاق اليومية</th>
+              <th>صافي الربح</th>
+              <th>أرصدة الموبايلات</th>
+              <th>الدرج</th>
+              <th>إجمالي العهدة</th>
+              <th>عرض / حذف</th>
+            </tr>
+          </thead>
+          <tbody id="savedDailyReportsBody"></tbody>
+        </table>
+      </div>
+
+      <!-- عرض نسخة التقرير المحفوظة المختارة في آخر الصفحة -->
+      <div id="savedDailyReportDetailCard" class="card" style="display:none;border:2px solid #059669;margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-bottom:12px">
+          <h3 id="savedDailyDetailTitle" style="border:0;margin:0;color:#059669">نسخة تقرير المحفظة اليومي المحفوظة</h3>
+          <div style="display:flex;gap:6px" class="no-print">
+            <button type="button" class="btn b-blue b-sm" onclick="printOnlyCard('savedDailyReportDetailCard')">طباعة</button>
+            <button type="button" class="btn b-gray b-sm" onclick="closeSavedDailyReportDetail()">إغلاق</button>
+          </div>
+        </div>
+
+        <div id="savedDailyDetailAudit" class="info-strip"></div>
+
+        <h3 style="color:#0f172a;font-size:14px">1. معاملات اليومية المحفوظة</h3>
+        <table style="margin-bottom:12px">
+          <thead>
+            <tr>
+              <th>الوقت</th>
+              <th>نوع العملية</th>
+              <th>الرقم / البيان</th>
+              <th>المبلغ</th>
+              <th>الربح / المصروف</th>
+            </tr>
+          </thead>
+          <tbody id="savedDailyDetailTxBody"></tbody>
+        </table>
+
+        <h3 style="color:#059669;font-size:14px">2. صافي الربح</h3>
+        <div class="stat-box" style="margin-bottom:12px;background:#ecfdf5;border-color:#059669">
+          صافي ربح المحافظ
+          <b id="savedDailyDetailNetProfit" style="color:#059669;font-size:16px">0.00</b>
+        </div>
+
+        <h3 style="color:#059669;font-size:14px">3. أرقام الموبايلات ورصيد كل موبايل</h3>
+        <table style="margin-bottom:12px">
+          <thead>
+            <tr>
+              <th>م</th>
+              <th>رقم الموبايل</th>
+              <th>نوع المحفظة</th>
+              <th>الرصيد</th>
+            </tr>
+          </thead>
+          <tbody id="savedDailyDetailPhonesBody"></tbody>
+        </table>
+
+        <h3 style="color:#1e3a8a;font-size:14px">4. رصيد الدرج وإجمالي العهدة</h3>
+        <div class="daily-summary-box">
+          <div class="daily-row">
+            <span>إجمالي أرصدة الموبايلات:</span>
+            <b id="savedDailyDetailSumLines" style="color:#059669">0.00</b>
+          </div>
+          <div class="daily-row">
+            <span>الفلوس الموجودة في الدرج:</span>
+            <b id="savedDailyDetailSumDrawer" style="color:#1e3a8a">0.00</b>
+          </div>
+          <div class="daily-total">
+            <span>إجمالي العهدة (أرصدة الموبايلات + الدرج):</span>
+            <span id="savedDailyDetailGrandCustody">0.00</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2.7 صفحة تقرير فوري اليومي -->
+    <div id="workTab-fawryDaily" style="display:none">
+      <div id="currentFawryDailyCard" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-bottom:12px">
+          <h3 id="fwDailyRepHeaderTitle" style="border:0;margin:0;color:#d97706">تقرير فوري اليومي</h3>
+          <button type="button" class="btn b-blue b-sm no-print" onclick="printOnlyCard('currentFawryDailyCard')">طباعة التقرير</button>
+        </div>
+
+        <div class="g3" style="margin-bottom:14px">
+          <div class="stat-box" style="border-color:#f59e0b">
+            رصيد أول المكنة
+            <b id="fwDailyOpenBal" style="color:#b45309;font-size:16px">0.00</b>
+          </div>
+          <div class="stat-box" style="border-color:#2563eb">
+            إجمالي المعاملات (المخصوم)
+            <b id="fwDailyTxTotal" style="color:#1e3a8a;font-size:16px">0.00</b>
+          </div>
+          <div class="stat-box" style="background:#fffbeb;border-color:#d97706">
+            رصيد آخر المكنة
+            <b id="fwDailyCloseBal" style="color:#d97706;font-size:16px">0.00</b>
+          </div>
+        </div>
+
+        <div class="daily-summary-box" style="border-color:#d97706;margin-bottom:14px">
+          <div class="daily-row">
+            <span>رصيد أول المكنة:</span>
+            <b id="fwSumOpenBal" style="color:#b45309">0.00</b>
+          </div>
+          <div class="daily-row">
+            <span>إجمالي المخصوم من المكنة في المعاملات:</span>
+            <b id="fwSumTxCost" style="color:#dc2626">0.00</b>
+          </div>
+          <div class="daily-row">
+            <span>إجمالي المحصّل من العملاء:</span>
+            <b id="fwSumTxPaid" style="color:#059669">0.00</b>
+          </div>
+          <div class="daily-row">
+            <span>صافي ربح فوري:</span>
+            <b id="fwSumProfit" style="color:#1e3a8a">0.00</b>
+          </div>
+          <div class="daily-total" style="background:#d97706">
+            <span>رصيد آخر المكنة الحالي:</span>
+            <span id="fwGrandCloseBal">0.00</span>
+          </div>
+        </div>
+
+        <h3 style="color:#0f172a;font-size:14.5px">معاملات فوري اليومية</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>الوقت</th>
+              <th>الرقم / الخدمة</th>
+              <th>المخصوم من المكنة</th>
+              <th>المحصّل</th>
+              <th>الربح</th>
+            </tr>
+          </thead>
+          <tbody id="fwDailyTxBody"></tbody>
+        </table>
+
+        <button type="button" class="btn b-amber no-print" style="margin-top:12px" onclick="saveDailyFawryReportSnapshot()">+ حفظ نسخة من تقرير فوري اليومي</button>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <h3 style="color:#d97706">سجل نسخ تقرير فوري اليومي المحفوظة</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>اليومية</th>
+              <th>التاريخ</th>
+              <th>رصيد أول المكنة</th>
+              <th>إجمالي المعاملات</th>
+              <th>رصيد آخر المكنة</th>
+              <th>الربح</th>
+              <th>عرض / حذف</th>
+            </tr>
+          </thead>
+          <tbody id="savedFwDailyReportsBody"></tbody>
+        </table>
+      </div>
+
+      <!-- عرض نسخة تقرير فوري اليومي المحفوظة المختارة -->
+      <div id="savedFwReportDetailCard" class="card" style="display:none;border:2px solid #d97706;margin-top:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-bottom:12px">
+          <h3 id="savedFwDetailTitle" style="border:0;margin:0;color:#d97706">نسخة تقرير فوري اليومي المحفوظة</h3>
+          <div style="display:flex;gap:6px" class="no-print">
+            <button type="button" class="btn b-blue b-sm" onclick="printOnlyCard('savedFwReportDetailCard')">طباعة</button>
+            <button type="button" class="btn b-gray b-sm" onclick="closeSavedFwReportDetail()">إغلاق</button>
+          </div>
+        </div>
+
+        <div id="savedFwDetailAudit" class="info-strip"></div>
+
+        <div class="g3" style="margin-bottom:12px">
+          <div class="stat-box" style="border-color:#f59e0b">
+            رصيد أول المكنة
+            <b id="savedFwDetailOpenBal" style="color:#b45309;font-size:15px">0.00</b>
+          </div>
+          <div class="stat-box" style="border-color:#2563eb">
+            إجمالي المعاملات (المخصوم)
+            <b id="savedFwDetailTxTotal" style="color:#1e3a8a;font-size:15px">0.00</b>
+          </div>
+          <div class="stat-box" style="background:#fffbeb;border-color:#d97706">
+            رصيد آخر المكنة
+            <b id="savedFwDetailCloseBal" style="color:#d97706;font-size:15px">0.00</b>
+          </div>
+        </div>
+
+        <h3 style="color:#0f172a;font-size:14px">معاملات فوري المحفوظة</h3>
+        <table style="margin-bottom:12px">
+          <thead>
+            <tr>
+              <th>الوقت</th>
+              <th>الرقم / الخدمة</th>
+              <th>المخصوم من المكنة</th>
+              <th>المحصّل</th>
+              <th>الربح</th>
+            </tr>
+          </thead>
+          <tbody id="savedFwDetailTxBody"></tbody>
+        </table>
+
+        <div class="daily-summary-box" style="border-color:#d97706">
+          <div class="daily-row">
+            <span>إجمالي المحصّل من العملاء:</span>
+            <b id="savedFwDetailPaidTotal" style="color:#059669">0.00</b>
+          </div>
+          <div class="daily-total" style="background:#d97706">
+            <span>إجمالي ربح فوري المحفوظ:</span>
+            <span id="savedFwDetailProfit">0.00</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. التقارير: مفصولة نصفين (المحافظ لوحدها وفوري لوحدها) -->
+    <div id="workTab-reports" style="display:none">
+      <div class="domain-grid">
+        <div class="card domain-card-wlt">
+          <h3 style="color:#059669">تقرير المحافظ (منفصل)</h3>
+          <div id="repWltShiftDateBox" class="info-strip" style="margin-bottom:8px;font-size:12px"></div>
+          <div class="g2" style="margin-bottom:8px">
+            <div class="stat-box">درج المحافظ<b id="repWltDrawer">0.00</b></div>
+            <div class="stat-box">أرصدة المحافظ<b id="repWltBal">0.00</b></div>
+          </div>
+          <div class="g3" style="margin-bottom:8px">
+            <div class="stat-box">عمولات (+)<b id="repWltComm" style="color:#059669">0.00</b></div>
+            <div class="stat-box">مصاريف (-)<b id="repWltFees" style="color:#dc2626">0.00</b></div>
+            <div class="stat-box">صافي ربح المحافظ<b id="repWltProfit" style="color:#059669">0.00</b></div>
+          </div>
+          <div class="g2" style="margin-bottom:6px">
+            <div><input id="repSearchInput" style="margin-bottom:0" placeholder="بحث برقم أو بيان..." oninput="renderWorkUI()"></div>
+            <div>
+              <select id="repTypeFilter" style="margin-bottom:0" onchange="renderWorkUI()">
+                <option value="all">كل أنواع المحافظ</option>
+                <option value="إيداع">إيداع</option>
+                <option value="سحب">سحب</option>
+                <option value="سحب محفظة">سحب محفظة</option>
+                <option value="تحويل محافظ">تحويل محافظ</option>
+              </select>
+            </div>
+          </div>
+          <table>
+            <thead><tr><th>الوقت</th><th>النوع</th><th>المبلغ</th><th>الربح</th><th>مسح</th></tr></thead>
+            <tbody id="repWltLogsBody"></tbody>
+          </table>
+        </div>
+
+        <div class="card domain-card-fw">
+          <h3 style="color:#d97706">تقرير فوري (منفصل)</h3>
+          <div id="repFwShiftDateBox" class="info-strip" style="margin-bottom:8px;font-size:12px"></div>
+          <div class="g2" style="margin-bottom:8px">
+            <div class="stat-box">درج فوري<b id="repFwDrawer">0.00</b></div>
+            <div class="stat-box">رصيد فوري<b id="repFwBal">0.00</b></div>
+          </div>
+          <div class="stat-box" style="margin-bottom:8px">إجمالي ربح فوري<b id="repFwProfit" style="color:#1e3a8a">0.00</b></div>
+          <table>
+            <thead><tr><th>الوقت</th><th>البيان</th><th>المحصّل</th><th>الربح</th><th>مسح</th></tr></thead>
+            <tbody id="repFwLogsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- سجل اليوميات القديمة -->
+      <div class="card" style="margin-top:12px">
+        <h3>اليوميات القديمة</h3>
+        <table>
+          <thead><tr><th>اليومية</th><th>تاريخ ووقت الفتح</th><th>تاريخ ووقت الإغلاق</th><th>ربح المحافظ</th><th>ربح فوري</th><th>التفاصيل</th></tr></thead>
+          <tbody id="pastShiftsBody"></tbody>
+        </table>
+      </div>
+
+      <!-- تفصيلة اليومية القديمة (مقسومة محافظ لوحدها وفوري لوحدها عند فتحها) -->
+      <div id="pastShiftDetailCard" class="card" style="display:none;border:2px solid #1e3a8a">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-bottom:10px">
+          <h3 id="pastShiftDetailTitle" style="border:0;margin:0">تفصيلة اليومية</h3>
+          <div style="display:flex;gap:6px" class="no-print">
+            <button type="button" class="btn b-blue b-sm" onclick="printOnlyCard('pastShiftDetailCard')">طباعة</button>
+            <button type="button" class="btn b-gray b-sm" onclick="closePastShiftDetail()">إغلاق التفصيلة</button>
+          </div>
+        </div>
+
+        <div class="domain-grid">
+          <div class="card domain-card-wlt" style="margin-bottom:0">
+            <h3 style="color:#059669">تقرير المحفظة اليومي المحفوظ</h3>
+            <div class="info-strip" id="detShiftAuditBox" style="margin-bottom:8px"></div>
+            <div class="g2" style="margin-bottom:8px">
+              <div class="stat-box">أرصدة الموبايلات<b id="detWltBal" style="color:#059669">0.00</b></div>
+              <div class="stat-box">الفلوس في الدرج<b id="detWltDrawer" style="color:#1e3a8a">0.00</b></div>
+            </div>
+            <div class="g2" style="margin-bottom:8px">
+              <div class="stat-box">صافي ربح المحفظة<b id="detWltProfit" style="color:#059669">0.00</b></div>
+              <div class="stat-box" style="background:#ecfdf5;border-color:#059669">إجمالي العهدة<b id="detWltCustody" style="color:#059669">0.00</b></div>
+            </div>
+
+            <div style="font-size:12.5px;font-weight:700;color:#334155;margin:6px 0 4px">أرصدة الموبايلات وقت القفل:</div>
+            <table style="margin-bottom:10px">
+              <thead><tr><th>الرقم</th><th>المحفظة</th><th>الرصيد</th></tr></thead>
+              <tbody id="detWltPhonesBody"></tbody>
+            </table>
+
+            <div style="font-size:12.5px;font-weight:700;color:#334155;margin:6px 0 4px">معاملات المحفظة:</div>
+            <table>
+              <thead><tr><th>الوقت</th><th>النوع</th><th>الرقم</th><th>المبلغ</th><th>الربح</th></tr></thead>
+              <tbody id="detWltLogsBody"></tbody>
+            </table>
+          </div>
+
+          <div class="card domain-card-fw" style="margin-bottom:0">
+            <h3 style="color:#d97706">تفاصيل فوري</h3>
+            <div class="g3" style="margin-bottom:8px">
+              <div class="stat-box">درج فوري<b id="detFwDrawer">0.00</b></div>
+              <div class="stat-box">رصيد فوري<b id="detFwBal">0.00</b></div>
+              <div class="stat-box">ربح فوري<b id="detFwProfit" style="color:#1e3a8a">0.00</b></div>
+            </div>
+            <table>
+              <thead><tr><th>الوقت</th><th>البيان</th><th>المخصوم</th><th>المحصّل</th><th>الربح</th></tr></thead>
+              <tbody id="detFwLogsBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. اليومية -->
+    <div id="workTab-shift" style="display:none">
+      <div class="card">
+        <h3>إدارة اليومية</h3>
+        <div id="shiftInfoBox" class="info-strip"></div>
+        <button type="button" class="btn b-red" onclick="closeShiftDay()">إغلاق اليومية وترحيل الأرصدة</button>
+        <button type="button" class="btn b-gray" style="margin-top:8px" onclick="deleteAllDatabaseData()">حذف كل البيانات من قاعدة البيانات</button>
+      </div>
+
+      <div class="card">
+        <h3>النسخ الاحتياطي وحفظ قاعدة البيانات كملف (.json)</h3>
+        <div class="info-strip" style="margin-bottom:10px">
+          النظام يحفظ تلقائياً في المتصفح (LocalStorage + IndexedDB). لحفظ قاعدة البيانات دائماً داخل ملف <code>.json</code> بجانب مشروعك، يمكنك ربط ملف مباشر للتحديث اللحظي أو تحميل/رفع ملف النسخة الاحتياطية في أي وقت.
+        </div>
+
+        <div class="g2" style="margin-bottom:8px">
+          <button type="button" class="btn b-blue" onclick="downloadBackupJsonFile()">تحميل نسخة احتياطية كملف (.json)</button>
+          <button type="button" class="btn b-green" onclick="triggerUploadBackupJsonFile()">رفع ملف نسخة احتياطية (.json)</button>
+        </div>
+        <input type="file" id="backupFileInput" accept=".json,application/json" style="display:none" onchange="handleBackupJsonFileUpload(event)">
+
+        <div class="g2" style="margin-bottom:8px">
+          <button type="button" class="btn b-amber" onclick="bindLiveDatabaseJsonFile()">ربط ملف (.json) للحفظ التلقائي المستمر</button>
+          <button type="button" class="btn b-gray" onclick="toggleBackupPanel()">نسخ / لصق النص الاحتياطي</button>
+        </div>
+        <div id="linkedFileStatus" style="font-size:12.5px;color:#5c2b2e;margin-bottom:6px"></div>
+
+        <div id="backupPanel" style="display:none;margin-top:10px">
+          <button type="button" class="btn b-blue b-sm" style="margin-bottom:6px" onclick="exportBackupData()">تحديث ونسخ النص</button>
+          <textarea id="backupExportArea" rows="3" readonly></textarea>
+          <textarea id="backupImportArea" rows="3" placeholder="الصق نص النسخة الاحتياطية هنا..."></textarea>
+          <button type="button" class="btn b-green" onclick="importBackupData()">تطبيق استعادة النسخة</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="core.js"></script>
+<script src="pos.js"></script>
+<script src="admin_reports.js"></script>
+</body>
+</html>
