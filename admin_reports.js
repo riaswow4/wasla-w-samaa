@@ -606,8 +606,8 @@ function renderWorkUI(){
         <td><small>إيداع: ${dSum.toFixed(0)}<br>سحب: ${wSum.toFixed(0)}</small></td>
         <td><small>سحب م: ${mWdSum.toFixed(0)}<br>تحويل: ${mTrSum.toFixed(0)}</small></td>
         <td style="white-space:nowrap">
-          <button type="button" class="btn b-blue b-sm" onclick="editWalletPhoneBalance('${p.id}')">تعديل</button>
-          <button type="button" class="btn b-red b-sm" onclick="delWalletPhone(${realIdx})">X</button>
+          ${hasUserPermission('canEditBalances') ? `<button type="button" class="btn b-blue b-sm" onclick="editWalletPhoneBalance('${p.id}')">تعديل</button>` : ''}
+          ${hasUserPermission('canManagePhones') ? `<button type="button" class="btn b-red b-sm" onclick="delWalletPhone(${realIdx})">X</button>` : ''}
         </td>
       </tr>`;
     }).join('')
@@ -1065,6 +1065,11 @@ function applyHiddenTabsAndFieldsForUser(){
   document.querySelectorAll('[data-hide-key]').forEach(el => {
     const k = el.getAttribute('data-hide-key');
     el.style.display = hiddenFields.includes(k) ? 'none' : '';
+  });
+
+  const canEditBal = hasUserPermission('canEditBalances');
+  document.querySelectorAll('[data-perm-edit-balance]').forEach(el => {
+    el.style.display = canEditBal ? '' : 'none';
   });
 }
 
