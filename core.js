@@ -166,6 +166,10 @@ async function pullDBFromCloud(silent=true, applyToScreen=true){
   }
   try{
     const res = await fetch(url, { cache: 'no-store' });
+    if(res.status === 404){
+      setCloudStatusBadge('ℹ️ السحابة جاهزة ولا توجد بيانات مرفوعة بعد — سيتم رفع بياناتك تلقائياً عند أي حفظ أو ضغط "حفظ وربط السحابة".', false);
+      return;
+    }
     if(!res.ok) throw new Error('HTTP ' + res.status);
     const cloudObj = await res.json();
     if(cloudObj && cloudObj.data && typeof cloudObj.data === 'object'){
