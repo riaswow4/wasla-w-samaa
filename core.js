@@ -115,7 +115,12 @@ function todayISO(){
 }
 function nowHHMM(){
   const d = new Date();
-  return `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
+  let h = d.getHours();
+  const m = String(d.getMinutes()).padStart(2,'0');
+  const period = h >= 12 ? 'م' : 'ص';
+  h = h % 12;
+  if(h === 0) h = 12;
+  return `${String(h).padStart(2,'0')}:${m} ${period}`;
 }
 function dayArName(){
   const names = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];

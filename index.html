@@ -88,6 +88,7 @@
       <button type="button" id="tabBtn-daily" class="nav-btn" onclick="switchWorkTab('daily')">تقرير المحفظة اليومي</button>
       <button type="button" id="tabBtn-fawryDaily" class="nav-btn" onclick="switchWorkTab('fawryDaily')">تقرير فوري اليومي</button>
       <button type="button" id="tabBtn-reports" class="nav-btn" onclick="switchWorkTab('reports')">التقارير</button>
+      <button type="button" id="tabBtn-weekly" class="nav-btn" onclick="switchWorkTab('weekly')">تقرير اسبوعي</button>
       <button type="button" id="tabBtn-shift" class="nav-btn" onclick="switchWorkTab('shift')">اليومية</button>
       <button type="button" id="tabBtn-admin" class="nav-btn" onclick="switchWorkTab('admin')">الإدارة</button>
     </div>
@@ -627,6 +628,59 @@
             </table>
           </div>
         </div>
+      </div>
+    </div>
+
+
+    <!-- 3.5 تقرير اسبوعي (من الأحد إلى السبت مع داش بورد خفيفة وربح المحفظة وفوري جنب بعض + إجمالي الأسبوع) -->
+    <div id="workTab-weekly" style="display:none">
+      <div id="weeklyReportCard" class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-bottom:12px">
+          <h3 style="border:0;margin:0;color:#1e3a8a">تقرير اسبوعي (الأحد ← السبت)</h3>
+          <div style="display:flex;gap:8px;align-items:center" class="no-print">
+            <input type="date" id="weeklyAnchorDate" style="margin-bottom:0;width:auto" onchange="renderWeeklyReport()">
+            <button type="button" class="btn b-blue b-sm" onclick="printOnlyCard('weeklyReportCard')">طباعة</button>
+          </div>
+        </div>
+
+        <!-- داش بورد خفيفة للأسبوع -->
+        <div class="g3" style="margin-bottom:14px">
+          <div class="stat-box" style="background:#ecfdf5;border-color:#059669">
+            إجمالي ربح المحفظة (الأسبوع)
+            <b id="weeklyTotalWltProfit" style="color:#059669;font-size:16px">0.00</b>
+          </div>
+          <div class="stat-box" style="background:#fffbeb;border-color:#d97706">
+            إجمالي ربح فوري (الأسبوع)
+            <b id="weeklyTotalFwProfit" style="color:#d97706;font-size:16px">0.00</b>
+          </div>
+          <div class="stat-box" style="background:#eff6ff;border-color:#1e3a8a">
+            إجمالي الأسبوع بالكامل
+            <b id="weeklyGrandProfit" style="color:#1e3a8a;font-size:16px">0.00</b>
+          </div>
+        </div>
+
+        <div id="weeklyRangeInfo" class="info-strip" style="margin-bottom:10px"></div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>اليوم</th>
+              <th>التاريخ</th>
+              <th>ربح المحفظة</th>
+              <th>ربح فوري</th>
+              <th>إجمالي اليوم</th>
+            </tr>
+          </thead>
+          <tbody id="weeklyReportBody"></tbody>
+          <tfoot>
+            <tr style="background:#f1f5f9;font-weight:800">
+              <td colspan="2">إجمالي الأسبوع (الأحد ← السبت)</td>
+              <td id="weeklyFootWlt" style="color:#059669">0.00</td>
+              <td id="weeklyFootFw" style="color:#d97706">0.00</td>
+              <td id="weeklyFootGrand" style="color:#1e3a8a">0.00</td>
+            </tr>
+          </tfoot>
+        </table>
       </div>
     </div>
 

@@ -41,7 +41,7 @@ function switchWorkTab(tabName){
       return toast('هذا التبويب مخفي لهذا الحساب.', true);
     }
   }
-  ['ops','mgmt','phones','daily','fawryDaily','reports','shift','admin'].forEach(t => {
+  ['ops','mgmt','phones','daily','fawryDaily','reports','weekly','shift','admin'].forEach(t => {
     const btn = document.getElementById('tabBtn-' + t);
     const sec = document.getElementById('workTab-' + t);
     if(btn) btn.classList.toggle('active', t === tabName);
@@ -829,6 +829,7 @@ function renderWorkUI(){
 
   renderAdminUsersPanel();
   applyHiddenTabsAndFieldsForUser();
+  renderWeeklyReport();
   renderHeader();
 }
 
@@ -1129,4 +1130,110 @@ function saveAdminHiddenElements(){
   saveDB();
   renderWorkUI();
   toast(`تم حفظ إعدادات الإخفاء للموظف (${u.name}) بنجاح.`);
+}
+
+function parseLocalDateISO(isoStr){
+  const parts = String(isoStr || '').split('-');
+  if(parts.length === 3){
+    const y = Number(parts[0]), m = Number(parts[1]) - 1, d = Number(parts[2]);
+    if(!isNaN(y) && !isNaN(m) && !isNaN(d)) return new Date(y, m, d);
+  }
+  return new Date();
+}
+
+function formatDateISOFromObj(dt){
+  return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+}
+
+function getDailyProfitsForDate(targetIso){
+  let wltProf = 0;
+  let fwProf = 0;
+  let found = false;
+
+  if(db.dayOpen && (db.openDate || todayISO()) === targetIso){
+    const commSum = (db.wltLogs || []).reduce((a, b) => a + Number(b.profit || 0), 0);
+    const feeExpSum = (db.wltLogs || []).filter(l => l.type === 'سحب محفظة' || l.type === 'تحويل محافظ').reduce((a, b) => a + Number(b.fee || 0), 0);
+    wltProf += (commSum - feeExpSum);
+    fwProf += computeFawryTotalProfit(db.fwLogs || []);
+    found = true;
+  }
+
+  const savedW = (db.savedDailyWalletReports || []).filter(r => r.date === targetIso);
+  if(savedW.length){
+    wltProf += savedW.reduce((a, r) => a + Number(r.netProfit || 0), 0);
+    found = true;
+  }else{
+    const pastMatches = (db.pastShifts || []).filter(s => s.openDate === targetIso);
+    if(pastMatches.length){
+      wltProf += pastMatches.reduce((a, s) => a + Number((s.dailyWalletReport && s.dailyWalletReport.netProfit !== undefined) ? s.dailyWalletReport.netProfit : (s.wltProfit || 0)), 0);
+      found = true;
+    }
+  }
+
+  const savedF = (db.savedDailyFawryReports || []).filter(r => r.date === targetIso);
+  if(savedF.length){
+    fwProf += savedF.reduce((a, r) => a + Number((r.transactions && r.transactions.length) ? computeFawryTotalProfit(r.transactions) : (r.profit || 0)), 0);
+    found = true;
+  }else{
+    const pastFwMatches = (db.pastShifts || []).filter(s => s.openDate === targetIso);
+    if(pastFwMatches.length){
+      fwProf += pastFwMatches.reduce((a, s) => a + Number((s.fwLogs && s.fwLogs.length) ? computeFawryTotalProfit(s.fwLogs) : (s.fwProfit || 0)), 0);
+      found = true;
+    }
+  }
+
+  return { wltProf, fwProf, found };
+}
+
+function renderWeeklyReport(){
+  const body = document.getElementById('weeklyReportBody');
+  if(!body) return;
+
+  const anchorInp = document.getElementById('weeklyAnchorDate');
+  const baseIso = (anchorInp && anchorInp.value) ? anchorInp.value : (db.openDate || todayISO());
+  if(anchorInp && !anchorInp.value) anchorInp.value = baseIso;
+
+  const anchorDt = parseLocalDateISO(baseIso);
+  // getDay(): 0 = الأحد ... 6 = السبت
+  const sundayDt = new Date(anchorDt.getFullYear(), anchorDt.getMonth(), anchorDt.getDate() - anchorDt.getDay());
+  const saturdayDt = new Date(sundayDt.getFullYear(), sundayDt.getMonth(), sundayDt.getDate() + 6);
+
+  const rangeEl = document.getElementById('weeklyRangeInfo');
+  if(rangeEl){
+    rangeEl.innerHTML = `بداية الأسبوع: <b>الأحد (${formatDateISOFromObj(sundayDt)})</b> — نهاية الأسبوع: <b>السبت (${formatDateISOFromObj(saturdayDt)})</b>`;
+  }
+
+  const dayNamesSunToSat = ['الأحد','الإثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+  let totalWlt = 0;
+  let totalFw = 0;
+
+  const rowsHtml = dayNamesSunToSat.map((dName, idx) => {
+    const curDt = new Date(sundayDt.getFullYear(), sundayDt.getMonth(), sundayDt.getDate() + idx);
+    const iso = formatDateISOFromObj(curDt);
+    const { wltProf, fwProf } = getDailyProfitsForDate(iso);
+    const daySum = wltProf + fwProf;
+    totalWlt += wltProf;
+    totalFw += fwProf;
+
+    const wCol = wltProf < 0 ? '#dc2626' : '#059669';
+    const fCol = fwProf < 0 ? '#dc2626' : '#d97706';
+    return `<tr>
+      <td><b>${dName}</b></td>
+      <td>${iso}</td>
+      <td style="color:${wCol}"><b>${wltProf.toFixed(2)}</b></td>
+      <td style="color:${fCol}"><b>${fwProf.toFixed(2)}</b></td>
+      <td><b>${daySum.toFixed(2)}</b></td>
+    </tr>`;
+  }).join('');
+
+  body.innerHTML = rowsHtml;
+
+  const grandTotal = totalWlt + totalFw;
+  if(document.getElementById('weeklyTotalWltProfit')) document.getElementById('weeklyTotalWltProfit').textContent = totalWlt.toFixed(2);
+  if(document.getElementById('weeklyTotalFwProfit')) document.getElementById('weeklyTotalFwProfit').textContent = totalFw.toFixed(2);
+  if(document.getElementById('weeklyGrandProfit')) document.getElementById('weeklyGrandProfit').textContent = grandTotal.toFixed(2);
+
+  if(document.getElementById('weeklyFootWlt')) document.getElementById('weeklyFootWlt').textContent = totalWlt.toFixed(2);
+  if(document.getElementById('weeklyFootFw')) document.getElementById('weeklyFootFw').textContent = totalFw.toFixed(2);
+  if(document.getElementById('weeklyFootGrand')) document.getElementById('weeklyFootGrand').textContent = grandTotal.toFixed(2);
 }
