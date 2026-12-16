@@ -217,3 +217,69 @@ function runMgmtWalletTransfer(){
   renderWorkUI();
   toast(`تم تحويل ${amt.toFixed(2)} من ${fromPh.number} إلى ${toPh.number} بمصاريف تحويل ${fee.toFixed(2)}`);
 }
+
+function editWalletPhoneBalance(phoneId){
+  const ph = (db.phones || []).find(x => String(x.id) === String(phoneId));
+  if(!ph) return toast('تعذر العثور على رقم المحفظة.', true);
+  const currentBal = Number(ph.balance || 0);
+  const input = prompt(`تعديل رصيد المحفظة (${ph.number} - ${ph.provider}) — الرصيد الحالي: ${currentBal.toFixed(2)}:`, currentBal.toFixed(2));
+  if(input === null) return;
+  const nextBal = parseFloat(String(input).trim());
+  if(isNaN(nextBal) || nextBal < 0) return toast('أدخل رصيداً صحيحاً غير سالب.', true);
+  ph.balance = nextBal;
+  db.wltBalance = (db.phones || []).reduce((a, b) => a + Number(b.balance || 0), 0);
+  saveDB();
+  renderWorkUI();
+  toast(`تم تحديث رصيد ${ph.number} إلى ${nextBal.toFixed(2)}.`);
+}
+
+function editWalletDrawerBalance(directValue){
+  let nextDrawer = directValue;
+  if(nextDrawer === undefined || nextDrawer === null){
+    const cur = Number(db.wltDrawer || 0);
+    const input = prompt(`تعديل رصيد درج المحافظ — الرصيد الحالي: ${cur.toFixed(2)}:`, cur.toFixed(2));
+    if(input === null) return;
+    nextDrawer = parseFloat(String(input).trim());
+  }
+  nextDrawer = Number(nextDrawer);
+  if(isNaN(nextDrawer) || nextDrawer < 0) return toast('أدخل رصيد درج محافظ صحيحاً.', true);
+  db.wltDrawer = nextDrawer;
+  saveDB();
+  renderWorkUI();
+  toast(`تم تحديث درج المحافظ إلى ${nextDrawer.toFixed(2)}.`);
+}
+
+function editFawryMachineBalance(directValue){
+  let nextBal = directValue;
+  if(nextBal === undefined || nextBal === null){
+    const cur = Number(db.fwBalance || 0);
+    const input = prompt(`تعديل رصيد ماكينة فوري — الرصيد الحالي: ${cur.toFixed(2)}:`, cur.toFixed(2));
+    if(input === null) return;
+    nextBal = parseFloat(String(input).trim());
+  }
+  nextBal = Number(nextBal);
+  if(isNaN(nextBal) || nextBal < 0) return toast('أدخل رصيد ماكينة فوري صحيحاً.', true);
+  db.fwBalance = nextBal;
+  if(!Array.isArray(db.fwLogs) || db.fwLogs.length === 0){
+    db.fwOpeningBal = nextBal;
+  }
+  saveDB();
+  renderWorkUI();
+  toast(`تم تحديث رصيد ماكينة فوري إلى ${nextBal.toFixed(2)}.`);
+}
+
+function editFawryDrawerBalance(directValue){
+  let nextDrawer = directValue;
+  if(nextDrawer === undefined || nextDrawer === null){
+    const cur = Number(db.fwDrawer || 0);
+    const input = prompt(`تعديل رصيد درج فوري — الرصيد الحالي: ${cur.toFixed(2)}:`, cur.toFixed(2));
+    if(input === null) return;
+    nextDrawer = parseFloat(String(input).trim());
+  }
+  nextDrawer = Number(nextDrawer);
+  if(isNaN(nextDrawer) || nextDrawer < 0) return toast('أدخل رصيد درج فوري صحيحاً.', true);
+  db.fwDrawer = nextDrawer;
+  saveDB();
+  renderWorkUI();
+  toast(`تم تحديث درج فوري إلى ${nextDrawer.toFixed(2)}.`);
+}

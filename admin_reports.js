@@ -591,7 +591,10 @@ function renderWorkUI(){
         <td><b>${Number(p.balance).toFixed(2)}</b></td>
         <td><small>إيداع: ${dSum.toFixed(0)}<br>سحب: ${wSum.toFixed(0)}</small></td>
         <td><small>سحب م: ${mWdSum.toFixed(0)}<br>تحويل: ${mTrSum.toFixed(0)}</small></td>
-        <td><button type="button" class="btn b-red b-sm" onclick="delWalletPhone(${realIdx})">X</button></td>
+        <td style="white-space:nowrap">
+          <button type="button" class="btn b-blue b-sm" onclick="editWalletPhoneBalance('${p.id}')">تعديل</button>
+          <button type="button" class="btn b-red b-sm" onclick="delWalletPhone(${realIdx})">X</button>
+        </td>
       </tr>`;
     }).join('')
     : '<tr><td colspan="6" style="color:#94a3b8">لا توجد أرقام مطابقة</td></tr>';
