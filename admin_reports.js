@@ -126,8 +126,10 @@ function closeShiftDay(){
   db.wltBalance = Number(currentPhonesSum || db.wltBalance || 0);
   db.dayOpen = false;
   saveDB();
-  if(!linkedFileHandle) downloadBackupJsonFile(true);
-  toast('تم إغلاق اليومية وحفظها وتنزيل نسخة احتياطية (.json) تلقائياً.');
+  if(typeof downloadBackupJsonFile === 'function'){
+    downloadBackupJsonFile(true);
+  }
+  toast('تم إغلاق اليومية وحفظها وتنزيل ملف قاعدة البيانات (.json) على الجهاز تلقائياً.');
   routeAfterLogin();
 }
 
