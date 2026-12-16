@@ -345,13 +345,22 @@ async function syncLinkedFile(){
   }
 }
 
+let _autoCloudTimer = null;
+
+function triggerAutoCloudSync(){
+  clearTimeout(_autoCloudTimer);
+  _autoCloudTimer = setTimeout(() => {
+    pushDBToCloud(true);
+  }, 250);
+}
+
 function saveDB(){
   const serialized = JSON.stringify(db);
   sS(DB_KEY, serialized);
   sS(DB_MIRROR_KEY, serialized);
   idbSet(DB_KEY, serialized);
   syncLinkedFile();
-  pushDBToCloud(true);
+  triggerAutoCloudSync();
 }
 function renderHeader(){
   const el = document.getElementById('headerDateInfo');
