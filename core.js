@@ -203,6 +203,33 @@ async function pushDBToCloud(silent=true){
   }
 }
 
+function pullViaJsonp(baseUrl, wsKey){
+  return new Promise((resolve, reject) => {
+    const cbName = 'waslaCloudCb_' + Date.now() + '_' + Math.floor(Math.random()*10000);
+    const sep = baseUrl.includes('?') ? '&' : '?';
+    const script = document.createElement('script');
+    const timer = setTimeout(() => {
+      cleanup();
+      reject(new Error('JSONP timeout'));
+    }, 8000);
+    function cleanup(){
+      clearTimeout(timer);
+      try{ delete window[cbName]; }catch(_e){ window[cbName] = undefined; }
+      if(script && script.parentNode) script.parentNode.removeChild(script);
+    }
+    window[cbName] = function(resp){
+      cleanup();
+      resolve(resp);
+    };
+    script.onerror = function(){
+      cleanup();
+      reject(new Error('JSONP script error'));
+    };
+    script.src = `${baseUrl}${sep}workspace=${encodeURIComponent(wsKey)}&callback=${cbName}&_t=${Date.now()}`;
+    document.body.appendChild(script);
+  });
+}
+
 async function pullDBFromCloud(silent=true, applyToScreen=true){
   if(!CLOUD_SYNC_CONFIG.enabled) return;
   const base = String(CLOUD_SYNC_CONFIG.databaseUrl || '').trim().replace(/\/+$/, '');
@@ -236,6 +263,26 @@ async function pullDBFromCloud(silent=true, applyToScreen=true){
       setCloudStatusBadge('ℹ️ السحابة متصلة ولا توجد بيانات مرفوعة بعد — سيتم رفع بياناتك عند أول حفظ.', false);
     }
   }catch(e){
+    // Fallback for Google Apps Script via JSONP if fetch is blocked by network/redirect
+    if(isCustomHttpCloudUrl(base)){
+      try{
+        const jsonpData = await pullViaJsonp(base, String(CLOUD_SYNC_CONFIG.workspaceKey || 'wasla_wa_samaa_shared_db').trim() || 'wasla_wa_samaa_shared_db');
+        if(jsonpData && jsonpData.data && typeof jsonpData.data === 'object'){
+          db = { ...db, ...jsonpData.data };
+          const serialized = JSON.stringify(db);
+          sS(DB_KEY, serialized);
+          sS(DB_MIRROR_KEY, serialized);
+          idbSet(DB_KEY, serialized);
+          setCloudStatusBadge(`✅ متزامن سحابياً عبر JSONP (${jsonpData.updatedISO || 'الآن'})`, false);
+          if(applyToScreen && currentUser){
+            routeAfterLogin();
+            if(typeof renderWorkUI === 'function') renderWorkUI();
+          }
+          if(!silent) toast('تم سحب أحدث البيانات من السحابة بنجاح.');
+          return;
+        }
+      }catch(_jpErr){}
+    }
     const reason = (e && e.message) ? e.message : 'خطأ اتصال أو حظر من المتصفح';
     setCloudStatusBadge(`⚠️ تعذر السحب من السحابة (${reason}) — يتم عرض النسخة المحلية.`, true);
     if(!silent) toast(`تعذر السحب من السحابة: ${reason}`, true);
