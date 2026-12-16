@@ -118,9 +118,10 @@ function saveCloudSyncConfigToStorage(){
 
 function getCloudEndpointUrl(){
   const base = String(CLOUD_SYNC_CONFIG.databaseUrl || '').trim().replace(/\/+$/, '');
-  const ws = encodeURIComponent(String(CLOUD_SYNC_CONFIG.workspaceKey || 'wasla_wa_samaa_shared_db').trim());
+  const rawWs = String(CLOUD_SYNC_CONFIG.workspaceKey || 'wasla_wa_samaa_shared_db').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+  const ws = encodeURIComponent(rawWs || 'wasla_wa_samaa_shared_db');
   if(!base) return '';
-  return `${base}/wasla_wa_samaa/${ws}.json`;
+  return `${base}/${ws}.json`;
 }
 
 function setCloudStatusBadge(text, isErr=false){
@@ -216,8 +217,8 @@ function saveCloudSettingsFromUI(){
     toast('تم حفظ إعدادات المزامنة.');
     return;
   }
-  pullDBFromCloud(false, true).then(() => {
-    pushDBToCloud(true);
+  pushDBToCloud(false).then(() => {
+    pullDBFromCloud(true, true);
   });
 }
 
