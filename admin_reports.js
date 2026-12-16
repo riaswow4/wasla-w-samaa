@@ -792,6 +792,22 @@ function renderWorkUI(){
         </tr>`).join('')
       : '<tr><td colspan="6" style="color:#94a3b8">لا توجد يوميات قديمة بعد</td></tr>';
   }
+
+  if(document.getElementById('cloudDbUrlInput') && document.activeElement !== document.getElementById('cloudDbUrlInput')){
+    document.getElementById('cloudDbUrlInput').value = CLOUD_SYNC_CONFIG.databaseUrl || '';
+  }
+  if(document.getElementById('cloudWorkspaceKeyInput') && document.activeElement !== document.getElementById('cloudWorkspaceKeyInput')){
+    document.getElementById('cloudWorkspaceKeyInput').value = CLOUD_SYNC_CONFIG.workspaceKey || 'wasla_wa_samaa_shared_db';
+  }
+  if(document.getElementById('cloudSyncStatusBox') && !document.getElementById('cloudSyncStatusBox').innerHTML){
+    setCloudStatusBadge(
+      CLOUD_SYNC_CONFIG.databaseUrl
+        ? `✅ متصل بالسحابة — معرف المزامنة: <b>${CLOUD_SYNC_CONFIG.workspaceKey}</b>`
+        : 'وضع المزامنة الحالي: <b>محلي فقط</b> (أدخل رابط Firebase Realtime Database لحفظ ومزامنة البيانات بين أي جهاز).',
+      false
+    );
+  }
+
   renderHeader();
 }
 

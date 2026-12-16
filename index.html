@@ -624,6 +624,22 @@
       </div>
 
       <div class="card">
+        <h3>المزامنة السحابية بين الأجهزة (Firebase Realtime Database)</h3>
+        <div class="info-strip" style="margin-bottom:10px">
+          لفتح اليوزر من أي جهاز أو متصفح والعثور على نفس البيانات المسجلة تلقائياً، اربط النظام برابط <b>Firebase Realtime Database</b> واستخدم نفس <b>معرف المزامنة</b> على جميع أجهزتك.
+        </div>
+        <label>رابط قاعدة البيانات السحابية (Database URL):</label>
+        <input type="url" id="cloudDbUrlInput" dir="ltr" placeholder="https://your-project-default-rtdb.firebaseio.com">
+        <label>معرف الحساب / الفرع للمزامنة (Sync Key):</label>
+        <input type="text" id="cloudWorkspaceKeyInput" dir="ltr" placeholder="wasla_wa_samaa_shared_db">
+        <div class="g2" style="margin-bottom:8px">
+          <button type="button" class="btn b-green" onclick="saveCloudSettingsFromUI()">حفظ وربط السحابة</button>
+          <button type="button" class="btn b-blue" onclick="pullDBFromCloud(false, true)">سحب أحدث بيانات الآن</button>
+        </div>
+        <div id="cloudSyncStatusBox" style="font-size:12.5px;font-weight:700;color:#5c2b2e"></div>
+      </div>
+
+      <div class="card">
         <h3>النسخ الاحتياطي وحفظ قاعدة البيانات كملف (.json)</h3>
         <div class="info-strip" style="margin-bottom:10px">
           النظام يحفظ تلقائياً في المتصفح (LocalStorage + IndexedDB). لحفظ قاعدة البيانات دائماً داخل ملف <code>.json</code> بجانب مشروعك، يمكنك ربط ملف مباشر للتحديث اللحظي أو تحميل/رفع ملف النسخة الاحتياطية في أي وقت.
