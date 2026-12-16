@@ -87,7 +87,7 @@ function toast(msg, isErr=false){
 const CLOUD_SYNC_KEY = 'wasla_cloud_sync_cfg_v1';
 const CLOUD_SYNC_CONFIG = {
   enabled: true,
-  databaseUrl: 'https://wasla-wa-samaa-default-rtdb.firebaseio.com',
+  databaseUrl: 'https://script.google.com/macros/s/AKfycbxwEJXRdrpaBK49L_fq1Nh2nm_7-7PfdLLZ9J129dms0VDLXnmg7yW-QIzgAVg2BWic/exec',
   workspaceKey: 'wasla_wa_samaa_shared_db'
 };
 
@@ -99,7 +99,7 @@ function loadCloudSyncConfig(){
       if(parsed && typeof parsed === 'object'){
         CLOUD_SYNC_CONFIG.enabled = (parsed.enabled !== undefined) ? Boolean(parsed.enabled) : true;
         const savedUrl = String(parsed.databaseUrl || '').trim().replace(/\/+$/, '');
-        CLOUD_SYNC_CONFIG.databaseUrl = savedUrl || 'https://wasla-wa-samaa-default-rtdb.firebaseio.com';
+        CLOUD_SYNC_CONFIG.databaseUrl = savedUrl || 'https://script.google.com/macros/s/AKfycbxwEJXRdrpaBK49L_fq1Nh2nm_7-7PfdLLZ9J129dms0VDLXnmg7yW-QIzgAVg2BWic/exec';
         CLOUD_SYNC_CONFIG.workspaceKey = String(parsed.workspaceKey || 'wasla_wa_samaa_shared_db').trim() || 'wasla_wa_samaa_shared_db';
       }
     }
@@ -131,25 +131,64 @@ function setCloudStatusBadge(text, isErr=false){
   el.innerHTML = text;
 }
 
+function isCustomHttpCloudUrl(baseUrl){
+  const u = String(baseUrl || '').trim();
+  return /^https?:\/\//i.test(u) && !/firebaseio\.com/i.test(u) && !/firebasedatabase\.app/i.test(u);
+}
+
+function getCustomCloudUrlWithKey(){
+  const base = String(CLOUD_SYNC_CONFIG.databaseUrl || '').trim();
+  const ws = encodeURIComponent(String(CLOUD_SYNC_CONFIG.workspaceKey || 'wasla_wa_samaa_shared_db').trim() || 'wasla_wa_samaa_shared_db');
+  if(!base) return '';
+  const sep = base.includes('?') ? '&' : '?';
+  return `${base}${sep}workspace=${ws}`;
+}
+
 async function pushDBToCloud(silent=true){
   if(!CLOUD_SYNC_CONFIG.enabled) return;
+  const base = String(CLOUD_SYNC_CONFIG.databaseUrl || '').trim().replace(/\/+$/, '');
   const url = getCloudEndpointUrl();
-  if(!url){
-    setCloudStatusBadge('وضع المزامنة الحالي: <b>محلي فقط</b> (أدخل رابط Firebase Realtime Database لحفظ ومزامنة البيانات بين أي جهاز).', false);
+  if(!base && !url){
+    setCloudStatusBadge('وضع المزامنة الحالي: <b>محلي فقط</b> (أدخل رابط المزامنة السحابية لحفظ ومزامنة البيانات بين أي جهاز).', false);
     return;
   }
   try{
     const cleanDb = JSON.parse(JSON.stringify(db));
     const payload = {
+      workspace: String(CLOUD_SYNC_CONFIG.workspaceKey || 'wasla_wa_samaa_shared_db').trim() || 'wasla_wa_samaa_shared_db',
       updatedAt: Date.now(),
       updatedISO: `${todayISO()} ${nowHHMM()}`,
       data: cleanDb
     };
-    const res = await fetch(url, {
+
+    if(isCustomHttpCloudUrl(base)){
+      const targetUrl = getCustomCloudUrlWithKey();
+      const res = await fetch(targetUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      if(!res.ok) throw new Error('HTTP ' + res.status);
+      setCloudStatusBadge(`✅ متزامن سحابياً (${payload.updatedISO}) — الغرفة: <b>${payload.workspace}</b>`, false);
+      if(!silent) toast('تم رفع وحفظ البيانات على السحابة بنجاح.');
+      return;
+    }
+
+    let res = await fetch(url, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
     });
+    if(res.status === 404){
+      const rawWs = String(CLOUD_SYNC_CONFIG.workspaceKey || 'wasla_wa_samaa_shared_db').trim().replace(/[^a-zA-Z0-9_-]/g, '_');
+      const rootUrl = `${base}/.json`;
+      const rootRes = await fetch(rootUrl, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [rawWs || 'wasla_wa_samaa_shared_db']: payload })
+      });
+      if(rootRes.ok) res = rootRes;
+    }
     if(!res.ok){
       let errTxt = '';
       try{ errTxt = await res.text(); }catch(_e){}
@@ -166,13 +205,15 @@ async function pushDBToCloud(silent=true){
 
 async function pullDBFromCloud(silent=true, applyToScreen=true){
   if(!CLOUD_SYNC_CONFIG.enabled) return;
+  const base = String(CLOUD_SYNC_CONFIG.databaseUrl || '').trim().replace(/\/+$/, '');
   const url = getCloudEndpointUrl();
-  if(!url){
-    setCloudStatusBadge('وضع المزامنة الحالي: <b>محلي فقط</b> (أدخل رابط Firebase Realtime Database لحفظ ومزامنة البيانات بين أي جهاز).', false);
+  if(!base && !url){
+    setCloudStatusBadge('وضع المزامنة الحالي: <b>محلي فقط</b> (أدخل رابط المزامنة السحابية لحفظ ومزامنة البيانات بين أي جهاز).', false);
     return;
   }
   try{
-    const res = await fetch(url, { cache: 'no-store' });
+    const fetchUrl = isCustomHttpCloudUrl(base) ? getCustomCloudUrlWithKey() : url;
+    const res = await fetch(fetchUrl, { cache: 'no-store' });
     if(res.status === 404){
       setCloudStatusBadge('ℹ️ السحابة جاهزة ولا توجد بيانات مرفوعة بعد — سيتم رفع بياناتك تلقائياً عند أي حفظ أو ضغط "حفظ وربط السحابة".', false);
       return;
