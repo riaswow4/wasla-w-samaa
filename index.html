@@ -139,6 +139,21 @@
       </div>
     </div>
 
+
+    <!-- بطاقة تعديل الأرصدة المباشرة (درج المحافظ / درج فوري / ماكينة فوري / رقم محفظة) -->
+    <div id="balanceEditCard" class="card" style="display:none;border:2px solid #1e3a8a;margin-top:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #f1f5f9;padding-bottom:8px;margin-bottom:10px">
+        <h3 id="balanceEditTitle" style="border:0;margin:0;color:#1e3a8a">تعديل الرصيد</h3>
+        <button type="button" class="btn b-gray b-sm" onclick="closeBalanceEditor()">إغلاق</button>
+      </div>
+      <label id="balanceEditLabel">الرصيد الجديد:</label>
+      <input type="number" id="balanceEditInput" step="0.01" min="0" onkeydown="if(event.key==='Enter')applyBalanceEditor()">
+      <div class="g2" style="margin-top:8px">
+        <button type="button" class="btn b-green" onclick="applyBalanceEditor()">حفظ الرصيد الجديد</button>
+        <button type="button" class="btn b-gray" onclick="closeBalanceEditor()">إلغاء</button>
+      </div>
+    </div>
+
     <!-- 1.5 إدارة المحافظ: سحب أموال من المحفظة + مصاريف سحب / تحويل من محفظة لأخرى + مصاريف تحويل -->
     <div id="workTab-mgmt" style="display:none">
       <div class="card domain-card-wlt">
